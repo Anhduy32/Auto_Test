@@ -1,0 +1,90 @@
+package QLKHTest;
+
+import org.json.simple.*;
+import org.json.simple.parser.JSONParser;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.chrome.ChromeDriver;
+import QLKHmodels.*;
+import QLKHpages.*;
+
+import java.io.FileReader;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+
+public class QLKHTest {
+
+    public static void main(String[] args) {
+        WebDriver driver;
+        String baseUrl = "https://elearning.plt.pro.vn/dang-nhap?redirect=%2Fquan-tri-vien%2Ftrang-chu";
+        String lessonJsonPath = "D:\\KTTD\\Doanpart3\\data_Lessons.json";
+        
+        System.setProperty("webdriver.chrome.driver", "C:\\chromedriver.exe");
+        driver = new ChromeDriver();
+        driver.manage().window().maximize();
+        driver.manage().timeouts().implicitlyWait(10, TimeUnit.SECONDS);
+        
+        try {
+            // 1. LOGIN
+            AdminLoginPage loginPage = new AdminLoginPage(driver);
+            loginPage.login(baseUrl, "test.pltsolutions@gmail.com", "plt@intern_051224");
+
+            // 2. ĐIỀU HƯỚNG VÀO KHÓA HỌC CÓ SẴN (Ví dụ: Nhom02)
+            QLKHDashboardPage dashboard = new QLKHDashboardPage(driver);
+            dashboard.goToCourseContent();
+
+            // 3. THÊM CHƯƠNG VÀ BÀI TẬP (Dữ liệu từ JSON)
+            List<QLKHChapterData> chapters = loadData(lessonJsonPath);
+            QLKHCoursePage course = new QLKHCoursePage(driver);
+            
+            for (QLKHChapterData ch : chapters) {
+                System.out.println("Processing Chapter: " + ch.title);
+                course.clickAddChapter();
+                course.fillChapterInfo(ch.title, ch.desc);
+                
+                for (QLKHLessonData lesson : ch.lessons) {
+                    System.out.println("  Adding Lesson: " + lesson.title);
+                    course.addLesson(lesson.title, lesson.desc);
+                }
+            }
+            
+            course.save();
+            System.out.println("✅ Hoàn thành luồng test: Cập nhật nội dung cho khóa học thành công!");
+
+        } catch (Exception e) {
+            System.err.println("❌ Lỗi trong quá trình chạy Test: " + e.getMessage());
+            e.printStackTrace();
+        } finally {
+            driver.quit();
+        }
+    }
+
+    // Hàm đọc dữ liệu chương/bài tập từ JSON
+    public static List<QLKHChapterData> loadData(String jsonPath) {
+        List<QLKHChapterData> list = new ArrayList<>();
+        JSONParser parser = new JSONParser();
+        try (FileReader reader = new FileReader(jsonPath)) {
+            JSONArray arr = (JSONArray) parser.parse(reader);
+            for (Object o : arr) {
+                JSONObject obj = (JSONObject) o;
+                QLKHChapterData ch = new QLKHChapterData();
+                ch.title = (String) obj.get("chapterTitle");
+                ch.desc = (String) obj.get("chapterDesc");
+                ch.lessons = new ArrayList<>();
+                JSONArray lessonsArr = (JSONArray) obj.get("lessons");
+                if (lessonsArr != null) {
+                    for (Object l : lessonsArr) {
+                        JSONObject lObj = (JSONObject) l;
+                        QLKHLessonData ld = new QLKHLessonData();
+                        ld.title = (String) lObj.get("title");
+                        ld.desc = (String) lObj.get("desc");
+                        ch.lessons.add(ld);
+                    }
+                }
+                list.add(ch);
+            }
+        } catch (Exception e) {
+            System.out.println("Lỗi đọc JSON Lesson: " + e.getMessage());
+        }
+        return list;
+    }
+}

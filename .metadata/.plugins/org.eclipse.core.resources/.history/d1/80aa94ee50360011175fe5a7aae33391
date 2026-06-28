@@ -1,0 +1,164 @@
+package QLHVpages;
+
+import org.openqa.selenium.*;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+
+import QLHVmodels.StudentData;
+
+public class StudentPage extends BasePage {
+    // Locators giữ nguyên theo code của bạn
+    private final By menuStudent = By.xpath("//div[contains(text(),'Quản lý học viên')]");
+    private final By btnOpenCreate = By.xpath("//header//button[1]");
+    private final By btnSave = By.xpath("//div[contains(@class,'v-card__actions')]//button[contains(.,'Lưu') or contains(.,'Thêm')]");
+    private final By btnConfirmSwal = By.xpath("//button[contains(@class,'swal2-confirm')]");
+    private final By txtSearch = By.xpath("//div[contains(@class,'v-toolbar__content')]//input");
+    private final By swalContainer = By.xpath("//div[contains(@class, 'swal2-container')]");
+
+    public StudentPage(WebDriver driver) { super(driver); }
+
+    public void goToStudentMenu() { click(menuStudent); }
+
+    public void openCreateForm() { 
+        click(btnOpenCreate); 
+        try { Thread.sleep(1000); } catch (InterruptedException e) {} 
+    }
+
+    public void fillStudentForm(String name, String code, String email, String phone, String dob, String addr, String sex) {
+        sendKeys(By.xpath("//input[@name='full_name']"), name);
+        sendKeys(By.xpath("//input[@name='student_code']"), code);
+        sendKeys(By.xpath("//input[@name='email']"), email);
+        sendKeys(By.xpath("//input[@name='phone']"), phone);
+        sendKeys(By.xpath("//input[@type='date']"), dob);
+        sendKeys(By.xpath("//input[@name='address']"), addr);
+        
+        // Chọn giới tính linh hoạt dựa vào chữ trong JSON (Nam/Nữ/Khác)
+        String genderXpath = "//label[contains(text(),'" + sex + "')]";
+        click(By.xpath(genderXpath));
+        
+        click(btnSave);
+        click(btnConfirmSwal);
+        
+        // Đợi popup thành công biến mất để nhả "lớp kính mờ"
+        try {
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(swalContainer));
+            Thread.sleep(500);
+        } catch (Exception e) {}
+    }
+
+    public void searchStudent(String keyword) {
+        WebElement searchInput = wait.until(ExpectedConditions.elementToBeClickable(txtSearch));
+        js.executeScript("arguments[0].click();", searchInput);
+        // Xóa sạch ô search
+        js.executeScript("arguments[0].value = '';", searchInput); 
+        searchInput.sendKeys(keyword);
+        try { Thread.sleep(1500); } catch (InterruptedException e) {}
+    }
+
+    public boolean isStudentDisplayed(String code) {
+        try {
+            By rowSelector = By.xpath("//tbody/tr[1]//td[contains(text(),'" + code + "')]");
+            return driver.findElements(rowSelector).size() > 0;
+        } catch (Exception e) { return false; }
+    }
+
+    public String getFirstRowData() {
+        try {
+            WebElement firstRow = wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//tbody/tr[1]")));
+            return firstRow.getText();
+        } catch (Exception e) { return ""; }
+    }
+ // =====================================================================
+    // HÀM TRỢ THỦ: Đọc giá trị trong ô input, đem so sánh, nếu sai thì sửa
+    // =====================================================================
+    private boolean checkAndUpdateField(By locator, String expectedValue) {
+        WebElement input = wait.until(ExpectedConditions.presenceOfElementLocated(locator));
+        String currentValue = input.getAttribute("value"); // Móc dữ liệu đang có trong form ra
+        
+        if (currentValue == null) currentValue = "";
+
+        // Nếu dữ liệu trên web KHÁC với JSON -> Xóa đi nhập lại
+        if (!currentValue.equals(expectedValue)) {
+            js.executeScript("arguments[0].click();", input);
+            input.sendKeys(Keys.chord(Keys.CONTROL, "a"));
+            input.sendKeys(Keys.BACK_SPACE);
+            input.sendKeys(expectedValue);
+            return true; // Trả về true báo hiệu là "Tôi vừa sửa ô này"
+        }
+        return false; // Trả về false báo hiệu "Dữ liệu đã đúng, không cần sửa"
+    }
+
+    // =====================================================================
+    // HÀM CHÍNH: SMART UPDATE (Sửa thông minh toàn bộ form)
+    // =====================================================================
+    public void smartUpdateStudent(StudentData sv, String expectedEmail) {
+        // 1. Tìm kiếm và bấm nút Edit
+        searchStudent(sv.getStudentId());
+        click(btnEditFirstRow);
+        
+        // Cần đợi form mở lên hoàn toàn (chờ ô Họ tên xuất hiện)
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//input[@name='full_name']")));
+
+        System.out.println("   🔍 Đang quét đối chiếu dữ liệu trong form...");
+        boolean isChanged = false; // Biến theo dõi xem form có bị sửa đổi gì không
+
+        // 2. Chạy qua từng ô input, gọi trợ thủ kiểm tra. Nếu trợ thủ báo true -> isChanged thành true
+        if (checkAndUpdateField(By.xpath("//input[@name='full_name']"), sv.getFullName())) {
+            System.out.println("      -> [Sửa] Cập nhật Họ Tên mới: " + sv.getFullName());
+            isChanged = true;
+        }
+        
+        if (checkAndUpdateField(By.xpath("//input[@name='email']"), expectedEmail)) {
+            System.out.println("      -> [Sửa] Cập nhật Email mới: " + expectedEmail);
+            isChanged = true;
+        }
+        
+        if (checkAndUpdateField(By.xpath("//input[@name='phone']"), sv.getPhone())) {
+            System.out.println("      -> [Sửa] Cập nhật SĐT mới: " + sv.getPhone());
+            isChanged = true;
+        }
+        
+        if (checkAndUpdateField(By.xpath("//input[@name='address']"), sv.getAddress())) {
+            System.out.println("      -> [Sửa] Cập nhật Địa chỉ mới: " + sv.getAddress());
+            isChanged = true;
+        }
+
+        // Chọn lại giới tính cho chắc chắn
+        String genderXpath = "//label[contains(text(),'" + sv.getSex() + "')]";
+        click(By.xpath(genderXpath));
+
+        // 3. Xử lý nút LƯU
+        By btnSubmit = By.xpath("//*[@id='app']//form//button[2]"); 
+        if (isChanged) {
+            // Nếu có sửa đổi -> Bấm Lưu và chờ Popup
+            try {
+                WebElement saveBtn = wait.until(ExpectedConditions.presenceOfElementLocated(btnSubmit));
+                js.executeScript("arguments[0].click();", saveBtn);
+            } catch (Exception e) {
+                WebElement backupBtn = driver.findElement(By.xpath("//button[contains(.,'SỬA')]"));
+                js.executeScript("arguments[0].click();", backupBtn);
+            }
+
+            // Chờ và đóng Popup "Cập nhật thành công"
+            try {
+                By xpathPopupOk = By.xpath("/html/body/div[2]/div/div[6]/button[1]");
+                WebElement btnOk = wait.until(ExpectedConditions.elementToBeClickable(xpathPopupOk));
+                js.executeScript("arguments[0].click();", btnOk);
+                
+                wait.until(ExpectedConditions.invisibilityOfElementLocated(swalContainer));
+                Thread.sleep(500); 
+            } catch (Exception e) {}
+            
+        } else {
+            // Nếu MỌI THỨ ĐỀU ĐÚNG, không sửa gì cả -> Bấm nút HỦY để đóng form cho nhanh
+            System.out.println("   ✅ Mọi thông tin đều khớp với JSON, không cần chỉnh sửa.");
+            By btnCancel = By.xpath("//*[@id='app']//form//button[1]"); // Thường nút Hủy nằm đầu tiên
+            try {
+                WebElement cancelBtn = wait.until(ExpectedConditions.presenceOfElementLocated(btnCancel));
+                js.executeScript("arguments[0].click();", cancelBtn);
+            } catch (Exception e) {}
+        }
+        
+        // Đợi form đóng hoàn toàn
+        try { Thread.sleep(1000); } catch (InterruptedException e) {}
+    }
+}

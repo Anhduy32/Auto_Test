@@ -1,0 +1,91 @@
+package QLHVmodels;
+
+import java.io.Serializable;
+
+public class StudentData implements Serializable {
+    // Đã gỡ bỏ chữ "final" để thư viện JSON có thể tự động điền dữ liệu
+    private String studentId;
+    private String fullName;
+    private String emailPrefix;
+    private String phone;
+    private String dob;
+    private String address;
+
+    // =======================================================
+    // BẮT BUỘC PHẢI CÓ: Hàm tạo rỗng dành cho thư viện Jackson đọc JSON
+    // =======================================================
+    public StudentData() {
+    }
+
+    // Hàm tạo có tham số (Giữ lại để phòng trường hợp bạn dùng ở đâu đó)
+    public StudentData(String studentId, String fullName, String emailPrefix, String phone, String dob, String address) {
+        this.studentId = studentId;
+        this.fullName = fullName;
+        this.emailPrefix = emailPrefix;
+        this.phone = phone;
+        this.dob = dob;
+        this.address = address;
+    }
+
+    // Các hàm Getter (Lấy dữ liệu)
+    public String getStudentId() {
+        return studentId;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public String getEmailPrefix() {
+        return emailPrefix;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public String getDob() {
+        return dob;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    // Thêm các hàm Setter (Cài đặt dữ liệu) để Jackson tự động gọi khi parse JSON
+    public void setStudentId(String studentId) {
+        this.studentId = studentId;
+    }
+
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
+    }
+
+    public void setEmailPrefix(String emailPrefix) {
+        this.emailPrefix = emailPrefix;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public void setDob(String dob) {
+        this.dob = dob;
+    }
+
+    public void setAddress(String address) {
+        this.address = address;
+    }
+
+    @Override
+    public String toString() {
+        return "StudentData{" +
+                "studentId='" + studentId + '\'' +
+                ", fullName='" + fullName + '\'' +
+                ", emailPrefix='" + emailPrefix + '\'' +
+                ", phone='" + phone + '\'' +
+                ", dob='" + dob + '\'' +
+                ", address='" + address + '\'' +
+                '}';
+    }
+}

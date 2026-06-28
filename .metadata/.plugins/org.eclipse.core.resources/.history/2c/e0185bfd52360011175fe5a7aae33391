@@ -1,0 +1,88 @@
+package QLHVtests;
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebElement;
+import org.testng.Assert;
+import org.testng.annotations.Test;
+import QLHVmodels.StudentData;
+import QLHVpages.StudentPage;
+import QLHVutils.JsonUtils;
+import java.util.List;
+
+public class DeleteTest extends BaseTest {
+
+    @Test(description = "Xóa chậm học viên từ JSON - Chế độ quan sát 5-10s")
+    public void testDeleteAllStudentsFromJSON() {
+        System.out.println("\n--- BẮT ĐẦU TEST: XÓA HỌC VIÊN (SLOW MOTION) ---");
+
+        // 1. Khởi tạo Page Object và điều hướng
+        StudentPage studentPage = new StudentPage(driver);
+        studentPage.goToStudentMenu();
+
+        // 2. Đọc dữ liệu từ file JSON chuẩn
+        String path = "D:\\KTTD\\Doanpart3\\data_students.json";
+        List<StudentData> listSV = JsonUtils.getStudentData(path);
+
+        // Kiểm tra nếu list trống thì báo lỗi ngay
+        Assert.assertFalse(listSV.isEmpty(), "LỖI: Không tìm thấy dữ liệu trong file JSON!");
+
+        System.out.println(">>> Tổng số học viên cần xóa: " + listSV.size());
+
+        // 3. Vòng lặp xử lý từng học viên
+        for (int i = 0; i < listSV.size(); i++) {
+            StudentData sv = listSV.get(i);
+            String currentId = sv.getStudentId(); // Lấy studentId từ JSON
+            String fullName = sv.getFullName();
+
+            System.out.println("\n[" + (i + 1) + "/" + listSV.size() + "] Đang xử lý: " + fullName + " (" + currentId + ")");
+
+            try {
+                // BƯỚC A: Tìm kiếm học viên bằng mã trong JSON
+                studentPage.searchStudent(currentId);
+                Thread.sleep(2000); // Chờ 2 giây để bảng hiện kết quả
+
+                // BƯỚC B: Kiểm tra xem học viên có tồn tại trên bảng không
+                if (studentPage.isStudentDisplayed(currentId)) {
+                    
+                    // BƯỚC C: "LÀM MÀU" - Khoanh đỏ dòng đầu tiên để đánh dấu đối tượng sắp bị xóa
+                    WebElement row = driver.findElement(By.xpath("//tbody/tr[1]"));
+                    ((JavascriptExecutor) driver).executeScript("arguments[0].style.border='3px solid red'", row);
+                    System.out.println("   => Đã tìm thấy. Đang khoanh đỏ để quan sát...");
+                    
+                    // Dừng 3-5 giây để giáo viên kịp nhìn dòng bị khoanh đỏ
+                    Thread.sleep(4000);
+
+                    // BƯỚC D: Thực hiện hành động xóa
+                    System.out.println("   => Tiến hành nhấn nút xóa và xác nhận popup...");
+                    studentPage.deleteStudent(currentId);
+                    
+                    // BƯỚC E: Kiểm tra xác nhận lại (Search lại mã đó, nếu không thấy là PASS)
+                    studentPage.searchStudent(currentId);
+                    boolean isStillPresent = studentPage.isStudentDisplayed(currentId);
+                    
+                    if (!isStillPresent) {
+                        System.out.println("   ✅ PASS: Đã xóa sạch học viên " + currentId);
+                    } else {
+                        System.err.println("   ❌ FAIL: Học viên " + currentId + " vẫn còn tồn tại!");
+                        Assert.fail("Xóa không thành công mã " + currentId);
+                    }
+                } else {
+                    System.out.println("   ⏩ SKIP: Không tìm thấy mã " + currentId + " trên hệ thống. Chuyển người tiếp theo.");
+                }
+
+                // Nghỉ 2 giây trước khi sang người mới cho đỡ rối mắt
+                Thread.sleep(2000);
+
+            } catch (Exception e) {
+                System.err.println("❌ Lỗi khi xử lý mã " + currentId + ": " + e.getMessage());
+                
+                // Cơ chế tự cứu: Refresh lại trang nếu bị kẹt popup hoặc lỗi element
+                driver.navigate().refresh();
+                try { Thread.sleep(3000); } catch (InterruptedException ie) {}
+                studentPage.goToStudentMenu();
+            }
+        }
+        System.out.println("\n🎉 HOÀN TẤT: Dữ liệu đã được dọn dẹp sạch sẽ theo file JSON.");
+    }
+}

@@ -1,0 +1,60 @@
+package QLHVmodels;
+
+import java.io.Serializable;
+
+public class StudentData implements Serializable {
+    private final String studentId; // ĐÃ THÊM MÃ HỌC VIÊN
+    private final String fullName;
+    private final String emailPrefix;
+    private final String phone;
+    private final String dob;
+    private final String address;
+
+    // Constructor đã được cập nhật để nhận thêm studentId
+    public StudentData(String studentId, String fullName, String emailPrefix, String phone, String dob, String address) {
+        this.studentId = studentId;
+        this.fullName = fullName;
+        this.emailPrefix = emailPrefix;
+        this.phone = phone;
+        this.dob = dob;
+        this.address = address;
+    }
+
+    // Các hàm Getter để lấy dữ liệu
+    public String getStudentId() {
+        return studentId;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public String getEmailPrefix() {
+        return emailPrefix;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public String getDob() {
+        return dob;
+    }
+
+    public String getAddress() {
+        return address;
+    }
+
+    // Override toString đã được cập nhật
+    @Override
+    public String toString() {
+        return "StudentData{" +
+                "studentId='" + studentId + '\'' +
+                ", fullName='" + fullName + '\'' +
+                ", emailPrefix='" + emailPrefix + '\'' +
+                ", phone='" + phone + '\'' +
+                ", dob='" + dob + '\'' +
+                ", address='" + address + '\'' +
+                '}';
+    }
+}

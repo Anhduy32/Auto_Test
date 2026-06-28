@@ -1,0 +1,109 @@
+package QLKHpages;
+
+import org.openqa.selenium.*;
+import org.openqa.selenium.support.FindBy;
+import org.openqa.selenium.support.PageFactory;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+public class QLKHDashboardPage {
+    private WebDriver driver;
+    private WebDriverWait wait;
+
+    // --- Locators cơ bản để vào khóa học ---
+    @FindBy(xpath = "//a[contains(@href, 'quan-tri-vien/khoa-hoc')]")
+    private WebElement menuCourseBtn;
+
+    @FindBy(xpath = "//div[contains(text(),'Nội dung môn học')]")
+    private WebElement editTabBtn;
+
+    public QLKHDashboardPage(WebDriver driver) {
+        this.driver = driver;
+        this.wait = new WebDriverWait(driver, 15);
+        PageFactory.initElements(driver, this);
+    }
+
+ // ================== HÀM KIỂM TRA CHƯƠNG ==================
+    public boolean kiemTraDuLieuChuong(int chapterIndex, String expectedTitle, String expectedDesc) {
+        try {
+            // Lấy TẤT CẢ các Panel gốc (Chương) có trong HTML
+            List<WebElement> allRoots = driver.findElements(By.xpath("//div[contains(@class, 'v-expansion-panel') and not(ancestor::div[contains(@class, 'v-expansion-panel-content')])]"));
+            
+            // Lọc ra các Panel thực sự HIỂN THỊ trên màn hình (Bỏ qua các template ẩn của web)
+            java.util.List<WebElement> visibleRoots = new java.util.ArrayList<>();
+            for (WebElement panel : allRoots) {
+                if (panel.isDisplayed()) {
+                    visibleRoots.add(panel);
+                }
+            }
+
+            // Lấy Chương theo đúng index
+            WebElement targetChapter = visibleRoots.get(chapterIndex);
+            WebElement headerElement = targetChapter.findElement(By.xpath("./button[contains(@class, 'v-expansion-panel-header')]"));
+            
+            String fullTitle = headerElement.getText().trim();
+            
+            // Tách chuỗi: Bỏ phần "Chương X: "
+            String actualTitle = fullTitle;
+            if (fullTitle.contains(":")) {
+                actualTitle = fullTitle.split(":", 2)[1].trim(); 
+            }
+            System.out.println("      🔍 [Debug] Chương đọc được: '" + actualTitle + "'");
+            
+            return actualTitle.equals(expectedTitle.trim());
+        } catch (Exception e) {
+            System.out.println("      ❌ Lỗi kiểm tra Chương: Dữ liệu chưa kịp hiển thị hoặc web thay đổi cấu trúc.");
+            return false;
+        }
+    }
+
+    // ================== HÀM KIỂM TRA BÀI HỌC ==================
+    public boolean kiemTraDuLieuBaiHoc(int chapterIndex, int lessonIndex, String expectedTitle, String expectedDesc) {
+        try {
+            // 1. Tìm lại đúng Chương đó (giống hệt hàm trên)
+            List<WebElement> allRoots = driver.findElements(By.xpath("//div[contains(@class, 'v-expansion-panel') and not(ancestor::div[contains(@class, 'v-expansion-panel-content')])]"));
+            java.util.List<WebElement> visibleRoots = new java.util.ArrayList<>();
+            for (WebElement panel : allRoots) {
+                if (panel.isDisplayed()) visibleRoots.add(panel);
+            }
+
+            WebElement targetChapter = visibleRoots.get(chapterIndex);
+            WebElement chapterHeader = targetChapter.findElement(By.xpath("./button[contains(@class, 'v-expansion-panel-header')]"));
+            
+            // Cuộn tới và click mở Chương ra nếu nó đang đóng
+            if (!"true".equals(chapterHeader.getAttribute("aria-expanded"))) {
+                ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", chapterHeader);
+                ((JavascriptExecutor) driver).executeScript("arguments[0].click();", chapterHeader);
+                Thread.sleep(1000); // Chờ animation mở xổ xuống
+            }
+
+            // 2. Tìm TẤT CẢ Bài học nằm TRONG chương đó
+            List<WebElement> allLessons = targetChapter.findElements(By.xpath(".//div[contains(@class, 'v-expansion-panel-content')]//div[contains(@class, 'v-expansion-panel')]"));
+            
+            // Lọc các bài học đang hiển thị
+            java.util.List<WebElement> visibleLessons = new java.util.ArrayList<>();
+            for (WebElement lesson : allLessons) {
+                if (lesson.isDisplayed()) visibleLessons.add(lesson);
+            }
+
+            // Lấy Bài học theo đúng index
+            WebElement targetLesson = visibleLessons.get(lessonIndex);
+            WebElement lessonHeader = targetLesson.findElement(By.xpath("./button[contains(@class, 'v-expansion-panel-header')]"));
+            
+            String fullTitle = lessonHeader.getText().trim();
+            
+            // Tách chuỗi: Bỏ phần "Bài số Y: "
+            String actualTitle = fullTitle;
+            if (fullTitle.contains(":")) {
+                actualTitle = fullTitle.split(":", 2)[1].trim(); 
+            }
+            System.out.println("      🔍 [Debug] Bài học đọc được: '" + actualTitle + "'");
+            
+            return actualTitle.equals(expectedTitle.trim());
+            
+        } catch (Exception e) {
+            System.out.println("      ❌ Lỗi kiểm tra Bài học: Không tìm thấy bài học tương ứng.");
+            return false;
+        }
+    }
+}

@@ -1,0 +1,154 @@
+package QLKHTest;
+
+import QLKHmodels.QLKHForumData;
+import QLKHpages.AdminLoginPage;
+import QLKHpages.QLKHCoursePage;
+
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import io.github.bonigarcia.wdm.WebDriverManager;
+
+import org.testng.Assert;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
+
+import com.google.gson.Gson; 
+import java.io.FileReader;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
+
+public class QLKHCreateForumTest { 
+
+    private WebDriver driver;
+    private List<QLKHForumData> listForums = new ArrayList<>();
+
+    @BeforeClass
+    public void setupAll() {
+        System.out.println("====== [BƯỚC 1] KHỞI TẠO DỮ LIỆU & TRÌNH DUYỆT ======");
+        
+        // 1. Đọc dữ liệu từ file JSON trực tiếp bằng Gson
+        String path = "D:\\KTTD\\Doanpart3\\data_forums.json";
+        try (FileReader reader = new FileReader(path)) {
+            Gson gson = new Gson();
+            QLKHForumData[] forumArray = gson.fromJson(reader, QLKHForumData[].class);
+            listForums = Arrays.asList(forumArray);
+            System.out.println("   -> Đã tải thành công " + listForums.size() + " diễn đàn từ JSON.");
+        } catch (Exception e) {
+            System.err.println("❌ Lỗi: Không tìm thấy file JSON tại " + path);
+            Assert.fail("Dừng test vì thiếu dữ liệu JSON."); 
+        }
+
+        // 2. Cấu hình Chrome
+        WebDriverManager.chromedriver().setup();
+        ChromeOptions options = new ChromeOptions();
+        options.addArguments("--remote-allow-origins=*"); 
+        driver = new ChromeDriver(options);
+        driver.manage().window().maximize();
+        driver.manage().timeouts().implicitlyWait(10, TimeUnit.SECONDS);
+        System.out.println("   -> Trình duyệt Chrome đã sẵn sàng.");
+    }
+
+    @Test(description = "Quy trình: Đăng nhập -> Thêm Diễn đàn -> Kiểm tra lại dữ liệu")
+    public void testFullFlowForum() {
+        System.out.println("\n====== [BƯỚC 2] CHẠY TEST: THÊM & KIỂM TRA DIỄN ĐÀN ======");
+        
+        try {
+            // 1. ĐĂNG NHẬP
+            driver.get("https://elearning.plt.pro.vn/dang-nhap");
+            AdminLoginPage loginPage = new AdminLoginPage(driver);
+            loginPage.login("https://elearning.plt.pro.vn", "test.pltsolutions@gmail.com", "plt@intern_051224");
+            Thread.sleep(3000);
+
+            // 2. ĐIỀU HƯỚNG VÀ VÀO MÔN HỌC
+            QLKHCoursePage coursePage = new QLKHCoursePage(driver);
+            driver.get("https://elearning.plt.pro.vn/quan-tri-vien/khoa-hoc");
+            
+            System.out.println("🔍 Tìm kiếm môn học: Nhom02");
+            coursePage.searchCourse("Nhom02"); 
+            coursePage.openCourseDetail("Nhom02"); // Hàm này đã có xử lý click ActionChains
+            
+            // 3. CHUYỂN TAB DIỄN ĐÀN
+            coursePage.switchToFileDienDanTab();
+
+            // ---------------------------------------------------------
+            // GIAI ĐOẠN A: THÊM MỚI TỪ JSON
+            // ---------------------------------------------------------
+            System.out.println("\n--- GIAI ĐOẠN A: ĐANG THÊM MỚI DỮ LIỆU ---");
+            for (int i = 0; i < listForums.size(); i++) {
+                QLKHForumData data = listForums.get(i);
+                System.out.println("   [+] Thêm dòng " + (i + 1) + ": " + data.getForumName());
+                coursePage.addForum(data.getForumName(), data.getDescription(), data.getImagePath());
+                Thread.sleep(1000);
+            }
+
+         // ---------------------------------------------------------
+            // GIAI ĐOẠN B: KIỂM TRA (VERIFY) LẠI DỮ LIỆU
+            // ---------------------------------------------------------
+            System.out.println("\n--- GIAI ĐOẠN B: KIỂM TRA LẠI VỚI FILE JSON ---");
+            
+            // Refresh để bảng cập nhật dữ liệu mới nhất
+            driver.navigate().refresh();
+            Thread.sleep(2500);
+            coursePage.switchToFileDienDanTab();
+
+            int totalItems = listForums.size(); // Lấy tổng số lượng (ví dụ: 5)
+
+            for (int i = 0; i < totalItems; i++) {
+                QLKHForumData forumJson = listForums.get(i);
+                
+                // LOGIC ĐẢO NGƯỢC: 
+                // JSON thứ 1 (i=0) -> Nằm ở hàng cuối (hàng 5)
+                // JSON thứ 5 (i=4) -> Nằm ở hàng đầu (hàng 1)
+                int rowIndex = totalItems - i; 
+                
+                System.out.println("\n🔍 Đối soát JSON dòng [" + (i + 1) + "] với Web hàng [" + rowIndex + "]");
+                System.out.println("   -> Tên cần tìm: " + forumJson.getForumName());
+
+                // 1. Bấm vào icon bút chì tại hàng rowIndex
+                coursePage.clickEditForum(rowIndex);
+                Thread.sleep(800);
+
+                // 2. Lấy dữ liệu thực tế từ popup
+                String actualName = coursePage.getForumNameValue();
+                String actualDesc = coursePage.getForumDescriptionValue();
+
+                // 3. So sánh với JSON
+                // Dùng Assert.assertEquals để TestNG xuất báo cáo nếu sai
+                System.out.print("   -> So khớp Tên: ");
+                Assert.assertEquals(actualName, forumJson.getForumName(), "Sai tên tại hàng " + rowIndex);
+                System.out.println("PASS");
+
+                System.out.print("   -> So khớp Mô tả: ");
+                Assert.assertEquals(actualDesc, forumJson.getDescription(), "Sai mô tả tại hàng " + rowIndex);
+                System.out.println("PASS");
+
+                // 4. Bấm HUỶ để đóng popup và chuẩn bị check dòng tiếp theo
+                coursePage.clickCancelEdit();
+                Thread.sleep(1000);
+            }
+
+            System.out.println("\n✅ THÀNH CÔNG: TẤT CẢ " + totalItems + " DÒNG ĐỀU KHỚP VỚI JSON!");
+
+        } catch (Exception e) {
+            System.err.println("❌ Lỗi kịch bản: " + e.getMessage());
+            Assert.fail("Test failed: " + e.getMessage());
+        }
+    }
+
+    @AfterClass
+    public void tearDown() {
+        System.out.println("\n====== [BƯỚC 3] DỌN DẸP & ĐÓNG TRÌNH DUYỆT ======");
+        if (driver != null) {
+            try {
+                driver.quit();
+                System.out.println("   -> Đã tắt Chrome an toàn.");
+            } catch (Exception e) {
+                System.out.println("   -> Trình duyệt đã đóng.");
+            }
+        }
+    }
+}

@@ -1,0 +1,118 @@
+package QLKHpages;
+
+import org.openqa.selenium.*;
+import org.openqa.selenium.support.FindBy;
+import org.openqa.selenium.support.PageFactory;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+public class QLKHCoursePage {
+    private WebDriver driver;
+    private WebDriverWait wait;
+
+    @FindBy(xpath = "//button//span[contains(text(),'Thêm chương')]")
+    private WebElement addChapterBtn;
+    
+    @FindBy(xpath = "//button[contains(.,'Lưu')]")
+    private WebElement saveBtn;
+    
+    @FindBy(xpath = "//button[contains(@class,'swal2-confirm')]")
+    private WebElement successPopup;
+
+    public QLKHCoursePage(WebDriver driver) {
+        this.driver = driver;
+        this.wait = new WebDriverWait(driver, 15);
+        PageFactory.initElements(driver, this);
+    }
+
+    public void clickAddChapter() {
+        wait.until(ExpectedConditions.elementToBeClickable(addChapterBtn)).click();
+    }
+
+    public String fillChapterInfo(String title, String desc) {
+        WebElement header = wait.until(ExpectedConditions.elementToBeClickable(
+            By.xpath("(//button[contains(@class,'v-expansion-panel-header')])[last()]")));
+        header.click();
+        
+        WebElement panel = wait.until(ExpectedConditions.visibilityOfElementLocated(
+            By.xpath("(//div[contains(@class,'v-expansion-panel-content') and not(contains(@style,'display: none'))])[last()]")));
+        
+        WebElement titleInput = panel.findElement(By.xpath(".//label[contains(text(),'Tiêu đề chương')]/following::input[1]"));
+        titleInput.clear(); 
+        titleInput.sendKeys(title);
+        
+        panel.findElement(By.xpath(".//label[contains(text(),'Mô tả về chương học')]/following::textarea[1]")).sendKeys(desc);
+        return header.getText().trim();
+    }
+
+    public String addLesson(String title, String desc) {
+        // [FIX LỖI INTERCEPTED]: Tìm nút nhưng dùng Javascript để click xuyên qua thẻ div đang che nó
+        WebElement addLessonBtn = wait.until(ExpectedConditions.presenceOfElementLocated(
+            By.xpath("(//button//span[contains(text(),'Thêm bài học')])[last()]")));
+        
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", addLessonBtn);
+        ((JavascriptExecutor) driver).executeScript("arguments[0].click();", addLessonBtn);
+
+        WebElement lessonHeader = wait.until(ExpectedConditions.elementToBeClickable(
+            By.xpath("(//div[contains(@class,'v-expansion-panel-content')]//button[contains(@class,'v-expansion-panel-header')])[last()]")));
+        lessonHeader.click();
+        
+        WebElement lessonPanel = wait.until(ExpectedConditions.visibilityOfElementLocated(
+            By.xpath("(//div[contains(@class,'v-expansion-panel-content') and not(contains(@style,'display: none'))])[last()]")));
+
+        lessonPanel.findElement(By.xpath(".//label[contains(text(),'Tiêu đề bài học')]/following::input[1]")).sendKeys(title);
+        lessonPanel.findElement(By.xpath(".//label[contains(text(),'Mô tả về bài học')]/following::textarea[1]")).sendKeys(desc);
+        
+        return lessonHeader.getText().trim();
+    }
+
+    public void save() {
+        saveBtn.click();
+    }
+
+    public boolean isPopupShown() {
+        return wait.until(ExpectedConditions.visibilityOf(successPopup)).isDisplayed();
+    }
+    
+ // ================== HÀM KIỂM TRA CHƯƠNG ==================
+    public boolean kiemTraDuLieuChuong(int chapterIndex, String expectedTitle, String expectedDesc) {
+        try {
+            Thread.sleep(1000); 
+            // 1. Tìm thẻ bao bọc Chương (Panel gốc, không nằm trong content nào cả)
+            String rootChapterXPath = "(//div[contains(@class, 'v-expansion-panel') and not(ancestor::div[contains(@class, 'v-expansion-panel-content')])])[" + (chapterIndex + 1) + "]";
+            
+            // 2. Lấy tiêu đề của Chương đó
+            String xpathTitle = rootChapterXPath + "/button[contains(@class, 'v-expansion-panel-header')]";
+            
+            String actualTitle = driver.findElement(By.xpath(xpathTitle)).getText();
+            System.out.println("      🔍 [Debug] Đọc được Tiêu đề Chương trên web: " + actualTitle);
+            
+            return actualTitle.trim().contains(expectedTitle.trim());
+        } catch (Exception e) {
+            System.out.println("      ❌ Lỗi không tìm thấy phần tử để kiểm tra Chương.");
+            return false;
+        }
+    }
+
+    // ================== HÀM KIỂM TRA BÀI HỌC ==================
+    public boolean kiemTraDuLieuBaiHoc(int chapterIndex, int lessonIndex, String expectedTitle, String expectedDesc) {
+        try {
+            Thread.sleep(1000);
+            
+            // 1. Xác định chính xác Chương gốc (giống hàm trên)
+            String rootChapterXPath = "(//div[contains(@class, 'v-expansion-panel') and not(ancestor::div[contains(@class, 'v-expansion-panel-content')])])[" + (chapterIndex + 1) + "]";
+            
+            // 2. Tìm bài học thứ N NẰM TRONG phần nội dung của Chương đó
+            String xpathLessonTitle = rootChapterXPath + "//div[contains(@class, 'v-expansion-panel-content')]//div[contains(@class, 'v-expansion-panel')][" + (lessonIndex + 1) + "]//button[contains(@class, 'v-expansion-panel-header')]";
+            
+            String actualTitle = driver.findElement(By.xpath(xpathLessonTitle)).getText();
+            System.out.println("      🔍 [Debug] Đọc được Tiêu đề Bài học trên web: " + actualTitle);
+            
+            return actualTitle.trim().contains(expectedTitle.trim());
+            
+        } catch (Exception e) {
+            System.out.println("      ❌ Lỗi không tìm thấy phần tử để kiểm tra Bài học.");
+            return false;
+        }
+    }
+}

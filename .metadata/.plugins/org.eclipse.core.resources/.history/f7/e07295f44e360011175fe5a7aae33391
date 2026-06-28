@@ -1,0 +1,181 @@
+package QLHVpages;
+
+import org.openqa.selenium.*;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+
+public class StudentPage extends BasePage {
+    // 1. Locators (GIỮ NGUYÊN 100%)
+    private final By menuStudent = By.xpath("//div[contains(text(),'Quản lý học viên')]");
+    private final By btnOpenCreate = By.xpath("//header//button[1]");
+    private final By btnSave = By.xpath("//div[contains(@class,'v-card__actions')]//button[contains(.,'Lưu') or contains(.,'Thêm')]");
+    private final By btnConfirmSwal = By.xpath("//button[contains(@class,'swal2-confirm')]");
+    private final By txtSearch = By.xpath("//div[contains(@class,'v-toolbar__content')]//input");
+    private final By btnEditFirstRow = By.xpath("//tbody/tr[1]//button[1]");
+    private final By btnDeleteFirstRow = By.xpath("//tbody/tr[1]//button[2]");
+    
+    public StudentPage(WebDriver driver) { super(driver); }
+
+    // 2. Các hàm chức năng cơ bản
+    public void goToStudentMenu() { click(menuStudent); }
+
+    public void openCreateForm() { 
+        click(btnOpenCreate); 
+        try { Thread.sleep(1000); } catch (InterruptedException e) {} 
+    }
+
+    public void fillStudentForm(String name, String code, String email, String phone, String dob, String addr) {
+        sendKeys(By.xpath("//input[@name='full_name']"), name);
+        sendKeys(By.xpath("//input[@name='student_code']"), code);
+        sendKeys(By.xpath("//input[@name='email']"), email);
+        sendKeys(By.xpath("//input[@name='phone']"), phone);
+        sendKeys(By.xpath("//input[@type='date']"), dob);
+        sendKeys(By.xpath("//input[@name='address']"), addr);
+        click(By.xpath("//label[contains(text(),'Nam')]"));
+        click(btnSave);
+        click(btnConfirmSwal);
+        
+        // SỬA Ở ĐÂY: Thêm 1.5 giây chờ để cái bóng mờ của Popup "Thêm thành công" biến mất hẳn
+        // Nếu không có dòng này, lúc nó chạy vòng lặp thứ 2 sẽ đâm sầm vào cái bóng mờ này
+        try { Thread.sleep(1500); } catch (InterruptedException e) {}
+    }
+
+
+    // Thay thế hàm searchStudent cũ để xóa sạch ô search trước khi tìm
+    public void searchStudent(String keyword) {
+        // SỬA Ở ĐÂY: Đổi từ presenceOfElementLocated sang elementToBeClickable
+        // Để robot tự động chờ đến khi ô search THỰC SỰ bấm được (không bị cái popup nào che khuất)
+        WebElement searchInput = wait.until(ExpectedConditions.elementToBeClickable(txtSearch));
+        
+        // 2. Dùng JavaScript để click (Xử lý lỗi ElementClickIntercepted)
+        js.executeScript("arguments[0].click();", searchInput);
+        
+        // 3. Xóa sạch dữ liệu cũ bằng tổ hợp phím Ctrl + A + Backspace
+        searchInput.sendKeys(Keys.chord(Keys.CONTROL, "a"));
+        searchInput.sendKeys(Keys.BACK_SPACE);
+        
+        // 4. Điền mã sinh viên mới
+        searchInput.sendKeys(keyword);
+        
+        // 5. Đợi bảng dữ liệu load lại (Tránh việc Assert quá nhanh khi dữ liệu chưa nhảy)
+        try { 
+            Thread.sleep(2000); 
+        } catch (InterruptedException e) {}
+    }
+
+    // Thay thế hàm isStudentDisplayed để chỉ kiểm tra dòng đầu tiên (chống ghi đè)
+    public boolean isStudentDisplayed(String code) {
+        try {
+            // Chỉ tìm đúng mã đó ở dòng số 1 (tr[1]) của bảng
+            By rowSelector = By.xpath("//tbody/tr[1]//td[contains(text(),'" + code + "')]");
+            return driver.findElements(rowSelector).size() > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // ------------------------------------------
+
+    public void updateStudentAddress(String keyword, String newAddress) {
+        // Tìm kiếm chính xác mã SV (Hàm searchStudent đã có Ctrl+A để xóa cũ)
+        searchStudent(keyword);
+        
+        // Nhấn nút Sửa ở dòng đầu tiên của bảng
+        click(btnEditFirstRow);
+        
+        // Đợi ô nhập Địa chỉ hiện ra và điền thông tin mới
+        WebElement addrInput = wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//input[@name='address']")));
+        
+        // Dùng JS để click vào ô input tránh bị các lớp div của Vuetify che
+        js.executeScript("arguments[0].click();", addrInput);
+        addrInput.sendKeys(Keys.chord(Keys.CONTROL, "a"));
+        addrInput.sendKeys(Keys.BACK_SPACE);
+        addrInput.sendKeys(newAddress);
+        
+        // 4. NHẤN NÚT LƯU (SỬA)
+        By btnSubmit = By.xpath("//*[@id='app']//form//button[2]"); 
+        
+        try {
+            WebElement saveBtn = wait.until(ExpectedConditions.presenceOfElementLocated(btnSubmit));
+            js.executeScript("arguments[0].click();", saveBtn);
+        } catch (Exception e) {
+            WebElement backupBtn = driver.findElement(By.xpath("//button[contains(.,'SỬA')]"));
+            js.executeScript("arguments[0].click();", backupBtn);
+        }
+
+        // 5. NHẤN POPUP OK (SweetAlert) - Bước mới thêm để không bị kẹt
+        try {
+            // Đợi nút OK của popup xuất hiện
+            By xpathPopupOk = By.xpath("/html/body/div[2]/div/div[6]/button[1]");
+            WebElement btnOk = wait.until(ExpectedConditions.elementToBeClickable(xpathPopupOk));
+            
+            // Ép nhấn OK bằng JavaScript để đóng popup ngay lập tức
+            js.executeScript("arguments[0].click();", btnOk);
+            
+            // Chờ một chút để popup và lớp phủ biến mất hoàn toàn khỏi màn hình
+            Thread.sleep(1000); 
+        } catch (Exception e) {
+            System.out.println("Không tìm thấy popup xác nhận hoặc popup tự đóng.");
+        }
+
+        //  Chờ Form đóng lại hẳn trước khi tìm người tiếp theo
+        try {
+            Thread.sleep(1000); 
+        } catch (InterruptedException e) {}
+    }
+
+    public void deleteStudent(String keyword) {
+        // Tìm kiếm sinh viên theo mã
+        searchStudent(keyword);
+        
+        // Nhấn nút Xóa ở dòng đầu tiên của bảng
+        click(btnDeleteFirstRow);
+        
+        // Đợi và nhấn nút XÁC NHẬN XÓA trong Dialog (Dùng XPath Duy cung cấp)
+        try {
+            By xpathConfirmDelete = By.xpath("//*[@id='app']/div[3]/div/div/div[3]/button[2]");
+            WebElement btnConfirm = wait.until(ExpectedConditions.presenceOfElementLocated(xpathConfirmDelete));
+            
+            // Dùng JS Click để ép nhấn nút Xóa
+            js.executeScript("arguments[0].click();", btnConfirm);
+            System.out.println("Đã nhấn nút xác nhận xóa cho mã: " + keyword);
+        } catch (Exception e) {
+            // Backup: Nếu div[3] bị nhảy số, thử tìm theo class hoặc text
+            WebElement backupBtn = driver.findElement(By.xpath("//button[contains(.,'Xóa')]"));
+            js.executeScript("arguments[0].click();", backupBtn);
+        }
+        
+        // 4. NHẤN POPUP OK (SweetAlert) - Để đóng thông báo "Xóa thành công"
+        try {
+            By xpathPopupOk = By.xpath("/html/body/div[2]/div/div[6]/button[1]");
+            WebElement btnOk = wait.until(ExpectedConditions.elementToBeClickable(xpathPopupOk));
+            js.executeScript("arguments[0].click();", btnOk);
+            
+            // Chờ hiệu ứng biến mất để không kẹt cho người tiếp theo
+            Thread.sleep(1000); 
+        } catch (Exception e) {
+            System.out.println("Không thấy popup SweetAlert hoặc đã tự đóng.");
+        }
+    }
+        
+    // Hàm so sánh HV
+    public String getFirstRowData() {
+        try {
+            WebElement firstRow = wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//tbody/tr[1]")));
+            return firstRow.getText();
+        } catch (Exception e) {
+            return ""; // Trả về chuỗi rỗng nếu không có dữ liệu
+        }
+    }
+        
+    // Hàm lấy dữ liệu của cột bất kỳ ở dòng đầu tiên (Ví dụ: cột 2 là Mã, cột 3 là Tên,...)
+    public String getFirstRowColumnData(int columnIndex) {
+        try {
+            // Lấy thẻ <td> theo số thứ tự cột
+            By cellSelector = By.xpath("//tbody/tr[1]/td[" + columnIndex + "]");
+            WebElement cell = wait.until(ExpectedConditions.presenceOfElementLocated(cellSelector));
+            return cell.getText().trim();
+        } catch (Exception e) {
+            return ""; 
+        }
+    }
+}

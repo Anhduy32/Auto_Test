@@ -1,0 +1,27 @@
+[
+  {
+    "meetingName": "Buổi thảo luận bài tập nhóm 02",
+    "description": "Thảo luận về tiến độ đồ án và phân công task module Video.",
+    "meetingLink": "https://meet.google.com/eik-hzsn-qga"
+  },
+  {
+    "meetingName": "Hướng dẫn sử dụng hệ thống E-Learning",
+    "description": "Buổi demo hướng dẫn sinh viên thao tác trên giao diện mới.",
+    "meetingLink": "https://meet.google.com/eik-hzsn-qga"
+  },
+  {
+    "meetingName": "Q&A: Giải đáp thắc mắc cuối kỳ",
+    "description": "Giải đáp các câu hỏi liên quan đến nội dung ôn tập môn học.",
+    "meetingLink": "https://meet.google.com/eik-hzsn-qga"
+  },
+  {
+    "meetingName": "Review source code lần 1",
+    "description": "Kiểm tra cấu trúc thư mục và chuẩn coding convention.",
+    "meetingLink": "https://meet.google.com/eik-hzsn-qga"
+  },
+  {
+    "meetingName": "Tổng kết và đánh giá đồ án",
+    "description": "Buổi họp cuối cùng để chốt dữ liệu trước khi nộp bài.",
+    "meetingLink": "https://meet.google.com/eik-hzsn-qga"
+  }
+]

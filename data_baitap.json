@@ -1,0 +1,18 @@
+[
+  {
+    "tenBaiTap": "Kiểm tra kiến thức Java Core",
+    "hinhAnh": "rong.jpg",
+    "danhSachCauHoi": [
+      {
+        "noiDung": "1. Biến static thuộc về đối tượng hay lớp?",
+        "cacDapAn": [
+          "Đối tượng",
+          "Lớp",
+          "Cả hai",
+          "Không thuộc cái nào"
+        ],
+        "viTriDapAnDung": 1
+      }
+    ]
+  }
+]

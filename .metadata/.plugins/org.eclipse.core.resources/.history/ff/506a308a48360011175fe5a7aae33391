@@ -1,0 +1,76 @@
+package QLHVtests;
+
+import org.testng.Assert;
+import org.testng.annotations.Test;
+import QLHVmodels.StudentData;
+import QLHVpages.StudentPage;
+import QLHVutils.JsonUtils;
+import java.util.List;
+
+public class CreateTest extends BaseTest {
+    
+    @Test
+    public void testAddAllStudentsFromJSON() {
+        // 1. Lấy dữ liệu từ JSON
+        List<StudentData> listSV = JsonUtils.getStudentData("data_students.json");
+
+        // KHỞI TẠO PAGE
+        StudentPage studentPage = new StudentPage(driver);
+
+        // ĐIỀU HƯỚNG TỚI MENU HỌC VIÊN
+        // (Nếu bạn đang dùng cái QLKHDashboardPage ở bước trước thì nhớ chỉnh lại chỗ này cho khớp nhé)
+        studentPage.goToStudentMenu();
+
+        // Vòng lặp add liên tục
+        for (StudentData sv : listSV) {
+            System.out.println("Đang thêm học viên: " + sv.getFullName() + "...");
+            studentPage.openCreateForm();
+            
+            // ====================================================
+            // ĐIỂM SỬA CHỮA QUAN TRỌNG: DÙNG DATA TỪ JSON
+            // ====================================================
+            String fixedCode = sv.getStudentId(); // Lấy thẳng "SV002", "SV003" từ JSON
+            
+            // Ghép email cố định để lúc Update còn dò lại được (VD: trinhkimoanh_sv002@gmail.com)
+            String email = sv.getEmailPrefix() + "_" + fixedCode.toLowerCase() + "@gmail.com";
+
+            // Điền form
+            studentPage.fillStudentForm(sv.getFullName(), fixedCode, email, sv.getPhone(), sv.getDob(), sv.getAddress());
+            
+            // Tìm kiếm để xác nhận (Tìm bằng mã cố định)
+            studentPage.searchStudent(fixedCode);
+            
+            // KIỂM TRA VÀ SO SÁNH DỮ LIỆU
+            
+            // Kiểm tra mã sinh viên có xuất hiện không
+            boolean isDisplayed = studentPage.isStudentDisplayed(fixedCode);
+            Assert.assertTrue(isDisplayed, "FAIL: Không tìm thấy sinh viên có mã " + fixedCode + " trên hệ thống!");
+
+            // Lấy toàn bộ dữ liệu của dòng chứa sinh viên đó trên web
+            String actualRowData = studentPage.getFirstRowData();
+            
+            // So sánh dữ liệu thực tế (trên Web) với dữ liệu gốc (từ JSON)
+            boolean isNameCorrect = actualRowData.contains(sv.getFullName());
+            boolean isPhoneCorrect = actualRowData.contains(sv.getPhone());
+            boolean isEmailCorrect = actualRowData.contains(email);
+            
+            // In kết quả PASS/FAIL
+            if (isNameCorrect && isPhoneCorrect && isEmailCorrect) {
+                System.out.println("==> PASS: Thêm thành công và dữ liệu khớp hoàn toàn cho [" + fixedCode + "] " + sv.getFullName());
+            } else {
+                System.out.println("==> FAIL: Dữ liệu hiển thị trên web không khớp với file JSON cho mã " + fixedCode);
+                System.out.println("    + Dữ liệu trên web: " + actualRowData);
+                System.out.println("    + Tên mong đợi: " + sv.getFullName() + " (Khớp: " + isNameCorrect + ")");
+                System.out.println("    + SĐT mong đợi: " + sv.getPhone() + " (Khớp: " + isPhoneCorrect + ")");
+                System.out.println("    + Email mong đợi: " + email + " (Khớp: " + isEmailCorrect + ")");
+                
+                // Đánh fail test case này để TestNG ghi nhận lỗi
+                Assert.fail("FAIL: Dữ liệu không khớp cho học viên " + sv.getFullName());
+            }
+            System.out.println("---------------------------------------------------");
+        }
+
+        // ĐÃ XÓA dòng lưu file TXT (JsonUtils.saveAllCodes) 
+        // Vì từ bây giờ, Update và Delete sẽ dùng chung 1 file "data_students.json" này để lấy Mã sinh viên!
+    }
+}

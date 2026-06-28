@@ -1,0 +1,120 @@
+package QLHVtests;
+
+import QLHVmodels.CourseData;
+import QLHVmodels.StudentData; 
+import org.testng.Assert;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
+import org.testng.annotations.Test;
+import QLHVpages.CoursePage;
+import QLHVutils.JsonUtils;
+import java.util.ArrayList;
+import java.util.List;
+
+public class Assign_Student_CourseTest extends BaseTest {
+
+    private static int studentIndex = 0;
+    private List<StudentData> listStudents = new ArrayList<>();
+
+    @BeforeClass
+    public void setUpData() {
+        // CHỈ ĐỌC 1 NGUỒN DUY NHẤT LÀ FILE JSON CỦA BẠN
+        try {
+            String path = "D:\\KTTD\\Doanpart3\\data_students.json";
+            listStudents = JsonUtils.getStudentData(path);
+            System.out.println("📂 [SETUP] Đã tải thành công " + listStudents.size() + " học viên từ file JSON.");
+        } catch (Exception e) {
+            System.err.println("⚠️ [CẢNH BÁO] Lỗi đọc file data_students.json! Vui lòng kiểm tra lại đường dẫn.");
+            Assert.fail("Không thể đọc data_students.json");
+        }
+    }
+
+    @DataProvider(name = "courseDataFromJson")
+    public Object[][] getCourseData() {
+        return JsonUtils.getJsonData("D:\\KTTD\\Doanpart3\\course_data.json", CourseData.class);
+    }
+
+    @Test(dataProvider = "courseDataFromJson", description = "Tìm môn và thêm học viên (Ưu tiên Mã SV -> Dự phòng Email)")
+    public void testAssignStudentToCourse(CourseData data) throws Exception {
+        
+        if (listStudents.isEmpty()) {
+            System.out.println("⏭️ BỎ QUA MÔN [" + data.getCourseName() + "] vì danh sách học viên rỗng.");
+            return;
+        }
+
+        // Lấy dữ liệu 1 học viên từ danh sách theo thứ tự vòng tròn
+        StudentData currentStudent = listStudents.get(studentIndex % listStudents.size());
+        String maSV = currentStudent.getStudentId(); // Ưu tiên 1
+        String email = currentStudent.getEmailPrefix() + "_" + maSV.toLowerCase() + "@gmail.com"; // Dự phòng
+        
+        studentIndex++; // Tăng biến đếm cho môn học tiếp theo
+        // =========================================================
+
+        CoursePage coursePage = new CoursePage(driver);
+        
+        System.out.println("🔄 --- BẮT ĐẦU GÁN HỌC VIÊN [" + currentStudent.getFullName() + "] VÀO MÔN: " + data.getCourseName() + " ---");
+        
+        // Reset về trang chủ để làm mới luồng (Tránh lỗi do cache từ lần chạy trước)
+        driver.get("https://elearning.plt.pro.vn/quan-tri-vien/trang-chu");
+        Thread.sleep(2000);
+
+        try {
+            coursePage.navigateToCoursePage();
+
+            System.out.println("🔍 Đang tìm kiếm môn học: " + data.getCourseName());
+            coursePage.searchCourse(data.getCourseName()); 
+            
+            String nameInTable = coursePage.getFirstCourseName();
+            Assert.assertTrue(nameInTable.toLowerCase().contains(data.getCourseName().toLowerCase()), 
+                " THẤT BẠI: Không tìm thấy môn học " + data.getCourseName());
+
+            System.out.println("🎓 Đang mở chi tiết môn học...");
+            coursePage.openCourseDetail(); 
+
+            // =========================================================
+            // CHIẾN LƯỢC: ƯU TIÊN MÃ SV, SAU ĐÓ TỚI EMAIL
+            // =========================================================
+            System.out.println("✍️ [ƯU TIÊN 1] Đang thử thêm bằng Mã Sinh Viên: " + maSV);
+            try {
+                // Gọi hàm bên CoursePage bằng Mã SV
+                coursePage.assignStudentToCourse(maSV);
+                
+                // Cố gắng bắt thông báo thành công
+                String addStudentMsg = coursePage.getSuccessMessage();
+                System.out.println("📢 Thông báo: " + addStudentMsg);
+                coursePage.clickOkOnPopup();
+                
+                System.out.println("✅ THÀNH CÔNG: Đã gán bằng MÃ SV.");
+                
+            } catch (Exception e) {
+                System.out.println("⚠️ Không thêm được bằng Mã SV (Web có thể không hỗ trợ tìm theo mã). Đang dùng phương án dự phòng...");
+                
+                // Đóng form cũ, load lại trang chi tiết môn học để thử lại bằng Email
+                driver.navigate().refresh();
+                Thread.sleep(2000);
+                
+                System.out.println("✍️ [DỰ PHÒNG] Đang thử thêm bằng Email: " + email);
+                coursePage.assignStudentToCourse(email);
+                
+                try {
+                    String addStudentMsg = coursePage.getSuccessMessage();
+                    System.out.println("📢 Thông báo: " + addStudentMsg);
+                    coursePage.clickOkOnPopup();
+                    System.out.println("✅ THÀNH CÔNG: Đã gán bằng EMAIL.");
+                } catch (Exception ex) {
+                    System.err.println("❌ THẤT BẠI: Không thể thêm học viên này dù dùng cả Mã lẫn Email.");
+                }
+            }
+
+        } catch (AssertionError ae) {
+            System.err.println(" Lỗi kiểm chứng (Assertion): " + ae.getMessage());
+            throw ae; 
+        } catch (Exception e) {
+            System.err.println(" Cảnh báo lỗi kịch bản: " + e.getMessage());
+            Assert.fail("Test failed: " + e.getMessage());
+        } finally {
+            System.out.println("-------------------------------------------------\n");
+            Thread.sleep(2000); 
+        }
+    }
+}

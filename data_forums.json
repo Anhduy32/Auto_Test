@@ -1,0 +1,27 @@
+[
+  {
+    "forumName": "Thảo luận Bài 1: Nhập môn",
+    "description": "Nơi giải đáp các thắc mắc và chia sẻ tài liệu về bài học đầu tiên.",
+    "imagePath": "D:\\KTTD\\Doanpart3\\rong.jpg"
+  },
+  {
+    "forumName": "Góc hỏi đáp bài tập nhóm",
+    "description": "Các nhóm đặt câu hỏi về đồ án tại đây để giảng viên hỗ trợ.",
+    "imagePath": "D:\\KTTD\\Doanpart3\\rong.jpg"
+  },
+  {
+    "forumName": "Chia sẻ tài liệu học tập",
+    "description": "Nơi sinh viên chia sẻ sách, bài giảng và tài liệu tham khảo.",
+    "imagePath": "D:\\KTTD\\Doanpart3\\rong.jpg"
+  },
+  {
+    "forumName": "Thảo luận về công nghệ mới",
+    "description": "Cập nhật và thảo luận về các công nghệ mới liên quan đến lập trình.",
+    "imagePath": "D:\\KTTD\\Doanpart3\\rong.jpg"
+  },
+  {
+    "forumName": "Góc giải trí và thư giãn",
+    "description": "Nơi sinh viên chia sẻ hình ảnh, video và câu chuyện hài hước để giải trí.",
+    "imagePath": "D:\\KTTD\\Doanpart3\\rong.jpg"
+  }
+]

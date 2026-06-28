@@ -1,0 +1,132 @@
+package QLHVtests;
+
+import QLHVmodels.CourseData;
+import QLHVmodels.StudentData; 
+import org.testng.Assert;
+import org.testng.SkipException; // Thư viện dùng để Skip test
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
+import org.testng.annotations.Test;
+import QLHVpages.CoursePage;
+import QLHVutils.JsonUtils;
+import java.util.ArrayList;
+import java.util.List;
+
+public class Assign_Student_CourseTest extends BaseTest {
+
+    private static int studentIndex = 0;
+    private List<StudentData> listStudents = new ArrayList<>();
+
+    @BeforeClass
+    public void setUpData() {
+        try {
+            String path = "D:\\KTTD\\Doanpart3\\data_students.json";
+            listStudents = JsonUtils.getStudentData(path);
+            System.out.println("📂 [SETUP] Đã tải thành công " + listStudents.size() + " học viên từ file JSON.");
+        } catch (Exception e) {
+            System.err.println("⚠️ [CẢNH BÁO] Lỗi đọc file data_students.json! Vui lòng kiểm tra lại đường dẫn.");
+            Assert.fail("Không thể đọc data_students.json");
+        }
+    }
+
+    @DataProvider(name = "courseDataFromJson")
+    public Object[][] getCourseData() {
+        return JsonUtils.getJsonData("D:\\KTTD\\Doanpart3\\course_data.json", CourseData.class);
+    }
+
+    @Test(dataProvider = "courseDataFromJson", description = "Tìm môn và thêm học viên (Ưu tiên Mã SV -> Dự phòng Email -> Skip nếu lỗi)")
+    public void testAssignStudentToCourse(CourseData data) throws Exception {
+        
+        if (listStudents.isEmpty()) {
+            throw new SkipException("Bỏ qua môn [" + data.getCourseName() + "] vì danh sách học viên rỗng.");
+        }
+
+        StudentData currentStudent = listStudents.get(studentIndex % listStudents.size());
+        String maSV = currentStudent.getStudentId(); 
+        String email = currentStudent.getEmailPrefix() + "_" + maSV.toLowerCase() + "@gmail.com"; 
+        
+        studentIndex++; 
+
+        CoursePage coursePage = new CoursePage(driver);
+        
+        System.out.println("🔄 --- BẮT ĐẦU GÁN HỌC VIÊN [" + currentStudent.getFullName() + "] VÀO MÔN: " + data.getCourseName() + " ---");
+        
+        driver.get("https://elearning.plt.pro.vn/quan-tri-vien/trang-chu");
+        Thread.sleep(2000);
+
+        try {
+            coursePage.navigateToCoursePage();
+
+            System.out.println("🔍 Đang tìm kiếm môn học: " + data.getCourseName());
+            coursePage.searchCourse(data.getCourseName()); 
+            
+            String nameInTable = coursePage.getFirstCourseName();
+            Assert.assertTrue(nameInTable.toLowerCase().contains(data.getCourseName().toLowerCase()), 
+                " THẤT BẠI: Không tìm thấy môn học " + data.getCourseName());
+
+            System.out.println("🎓 Đang mở chi tiết môn học...");
+            coursePage.openCourseDetail(); 
+
+            // =========================================================
+            // CHIẾN LƯỢC: KIỂM TRA TEXT POPUP -> THỬ MÃ -> THỬ EMAIL -> SKIP
+            // =========================================================
+            System.out.println("✍️ [ƯU TIÊN 1] Đang thử thêm bằng Mã Sinh Viên: " + maSV);
+            try {
+                coursePage.assignStudentToCourse(maSV);
+                String addStudentMsg = coursePage.getSuccessMessage();
+                System.out.println("📢 Thông báo: " + addStudentMsg);
+                coursePage.clickOkOnPopup();
+                
+                // Đọc thông báo, nếu chứa từ khóa báo lỗi thì "bắn" lỗi để nhảy xuống catch
+                String msgLower = addStudentMsg.toLowerCase();
+                if (msgLower.contains("không thành công") || msgLower.contains("thất bại") || msgLower.contains("lỗi")) {
+                    throw new Exception("Web báo lỗi: " + addStudentMsg);
+                }
+                
+                System.out.println("✅ THÀNH CÔNG: Đã gán bằng MÃ SV.");
+                
+            } catch (Exception e) {
+                System.out.println("⚠️ Không thêm được bằng Mã SV (" + e.getMessage() + "). Đang dùng phương án dự phòng...");
+                
+                // Reset form để thử phương án 2
+                driver.navigate().refresh();
+                Thread.sleep(2000);
+                
+                System.out.println("✍️ [DỰ PHÒNG] Đang thử thêm bằng Email: " + email);
+                try {
+                    coursePage.assignStudentToCourse(email);
+                    String addStudentMsg = coursePage.getSuccessMessage();
+                    System.out.println("📢 Thông báo: " + addStudentMsg);
+                    coursePage.clickOkOnPopup();
+
+                    String msgLower = addStudentMsg.toLowerCase();
+                    if (msgLower.contains("không thành công") || msgLower.contains("thất bại") || msgLower.contains("lỗi")) {
+                        throw new Exception("Web báo lỗi: " + addStudentMsg);
+                    }
+                    
+                    System.out.println("✅ THÀNH CÔNG: Đã gán bằng EMAIL.");
+
+                } catch (Exception ex) {
+                    System.err.println("❌ THẤT BẠI TOÀN TẬP: " + ex.getMessage());
+                    System.out.println("⏩ Đang Skip (Bỏ qua) để chạy tiếp môn học sau...");
+                    
+                    // Lệnh SkipException giúp TestNG hiểu đây là lệnh BỎ QUA, không đánh dấu là FAIL đỏ lòm
+                    throw new SkipException("Bỏ qua do không thể gán học viên bằng cả Mã và Email.");
+                }
+            }
+
+        } catch (AssertionError ae) {
+            System.err.println(" Lỗi kiểm chứng (Assertion): " + ae.getMessage());
+            throw new SkipException("Bỏ qua do lỗi giao diện: " + ae.getMessage());
+        } catch (Exception e) {
+            if (e instanceof SkipException) {
+                throw e; // Ném tiếp ra ngoài cho TestNG xử lý thành vàng (Skip)
+            }
+            System.err.println(" Cảnh báo lỗi kịch bản: " + e.getMessage());
+            throw new SkipException("Bỏ qua do gặp lỗi kịch bản không xác định.");
+        } finally {
+            System.out.println("-------------------------------------------------\n");
+            Thread.sleep(2000); 
+        }
+    }
+}

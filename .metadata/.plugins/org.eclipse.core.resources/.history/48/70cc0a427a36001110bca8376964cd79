@@ -1,0 +1,303 @@
+package QLKHpages;
+
+import org.openqa.selenium.*;
+import org.openqa.selenium.support.FindBy;
+import org.openqa.selenium.support.PageFactory;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+public class QLKHCoursePage {
+    private WebDriver driver;
+    private WebDriverWait wait;
+
+    @FindBy(xpath = "//button//span[contains(text(),'Thêm chương')]")
+    private WebElement addChapterBtn;
+    
+    @FindBy(xpath = "//button[contains(.,'Lưu')]")
+    private WebElement saveBtn;
+    
+    @FindBy(xpath = "//button[contains(@class,'swal2-confirm')]")
+    private WebElement successPopup;
+
+    // =========================================================
+    // LOCATORS CHO PHẦN DIỄN ĐÀN THẢO LUẬN
+    // =========================================================
+    private final By tabDienDan = By.xpath("//*[@id=\"v-main-app\"]/div/div/div/div[1]/div/div[2]/div/div[4]");
+    private final By btnThemDienDan = By.xpath("//*[@id=\"v-main-app\"]/div/div/div/div[2]/div/div[2]/div/div[1]/header/div/button[1]/span");
+    
+    private final By inputForumName = By.xpath("//div[contains(@class, 'v-dialog')]//input[@type='text']");
+    private final By textareaDescription = By.xpath("//div[contains(@class, 'v-dialog')]//textarea");
+    private final By inputFileUpload = By.xpath("//div[contains(@class, 'v-dialog')]//input[@type='file']"); 
+    private final By btnSubmitForum = By.xpath("//div[contains(@class, 'v-dialog')]//button[contains(., 'Thêm')]");
+
+    public QLKHCoursePage(WebDriver driver) {
+        this.driver = driver;
+        this.wait = new WebDriverWait(driver, 5);
+        PageFactory.initElements(driver, this);
+    }
+
+    public void clickAddChapter() {
+        wait.until(ExpectedConditions.elementToBeClickable(addChapterBtn)).click();
+    }
+
+    public String fillChapterInfo(String title, String desc) {
+        WebElement header = wait.until(ExpectedConditions.elementToBeClickable(
+            By.xpath("(//button[contains(@class,'v-expansion-panel-header')])[last()]")));
+        header.click();
+        
+        WebElement panel = wait.until(ExpectedConditions.visibilityOfElementLocated(
+            By.xpath("(//div[contains(@class,'v-expansion-panel-content') and not(contains(@style,'display: none'))])[last()]")));
+        
+        WebElement titleInput = panel.findElement(By.xpath(".//label[contains(text(),'Tiêu đề chương')]/following::input[1]"));
+        titleInput.clear(); 
+        titleInput.sendKeys(title);
+        
+        panel.findElement(By.xpath(".//label[contains(text(),'Mô tả về chương học')]/following::textarea[1]")).sendKeys(desc);
+        return header.getText().trim();
+    }
+
+    public String addLesson(String title, String desc) {
+        WebElement addLessonBtn = wait.until(ExpectedConditions.presenceOfElementLocated(
+            By.xpath("(//button//span[contains(text(),'Thêm bài học')])[last()]")));
+        
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", addLessonBtn);
+        ((JavascriptExecutor) driver).executeScript("arguments[0].click();", addLessonBtn);
+
+        WebElement lessonHeader = wait.until(ExpectedConditions.elementToBeClickable(
+            By.xpath("(//div[contains(@class,'v-expansion-panel-content')]//button[contains(@class,'v-expansion-panel-header')])[last()]")));
+        lessonHeader.click();
+        
+        WebElement lessonPanel = wait.until(ExpectedConditions.visibilityOfElementLocated(
+            By.xpath("(//div[contains(@class,'v-expansion-panel-content') and not(contains(@style,'display: none'))])[last()]")));
+
+        lessonPanel.findElement(By.xpath(".//label[contains(text(),'Tiêu đề bài học')]/following::input[1]")).sendKeys(title);
+        lessonPanel.findElement(By.xpath(".//label[contains(text(),'Mô tả về bài học')]/following::textarea[1]")).sendKeys(desc);
+        
+        return lessonHeader.getText().trim();
+    }
+
+    public void save() {
+        saveBtn.click();
+    }
+
+    public boolean isPopupShown() {
+        return wait.until(ExpectedConditions.visibilityOf(successPopup)).isDisplayed();
+    }
+    
+    // ================== HÀM KIỂM TRA CHƯƠNG ==================
+    public boolean kiemTraDuLieuChuong(int chapterIndex, String expectedTitle, String expectedDesc) {
+        try {
+            Thread.sleep(1000);
+            // BƯỚC 1: Tìm Thẻ Header của Chương (Tuyệt đối bỏ qua các thẻ con nằm trong Content)
+            String xpathTitle = "(//button[contains(@class, 'v-expansion-panel-header') and not(ancestor::div[contains(@class, 'v-expansion-panel-content')])])[" + (chapterIndex + 1) + "]";
+            
+            WebElement headerElement = driver.findElement(By.xpath(xpathTitle));
+            
+            // Cuộn chuột tới phần tử để chắc chắn lấy được Text
+            ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", headerElement);
+            String fullTitle = headerElement.getText().trim();
+            
+            // BƯỚC 2: Tách lấy chữ sau dấu ":"
+            String actualTitle = fullTitle;
+            if (fullTitle.contains(":")) {
+                actualTitle = fullTitle.split(":", 2)[1].trim(); 
+            }
+            System.out.println("      🔍 [Debug] Lấy từ Web: '" + actualTitle + "' | JSON mong đợi: '" + expectedTitle.trim() + "'");
+            
+            return actualTitle.equals(expectedTitle.trim());
+        } catch (Exception e) {
+            System.out.println("      ❌ Lỗi kiểm tra Chương: Không tìm thấy phần tử.");
+            return false;
+        }
+    }
+
+    // ================== HÀM KIỂM TRA BÀI HỌC ==================
+    public boolean kiemTraDuLieuBaiHoc(int chapterIndex, int lessonIndex, String expectedTitle, String expectedDesc) {
+        try {
+            // BƯỚC 1: Tìm chính xác Header của Chương đó để mở ra
+            String chapterHeaderXpath = "(//button[contains(@class, 'v-expansion-panel-header') and not(ancestor::div[contains(@class, 'v-expansion-panel-content')])])[" + (chapterIndex + 1) + "]";
+            WebElement chapterHeader = driver.findElement(By.xpath(chapterHeaderXpath));
+            
+            // Mở chương nếu đang bị đóng
+            if (!"true".equals(chapterHeader.getAttribute("aria-expanded"))) {
+                ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", chapterHeader);
+                ((JavascriptExecutor) driver).executeScript("arguments[0].click();", chapterHeader);
+                Thread.sleep(800); 
+            }
+
+            // BƯỚC 2: Tìm Bài Học (Chỉ lấy Bài Học nằm TRONG KHỐI CONTENT của đúng Chương đó)
+            // Cấu trúc XPath: Thẻ Header Chương -> Thẻ Content liền kề -> Các Header Bài Học bên trong
+            String xpathLessonTitle = "(" + chapterHeaderXpath + "/following-sibling::div[contains(@class, 'v-expansion-panel-content')]//button[contains(@class, 'v-expansion-panel-header')])[" + (lessonIndex + 1) + "]";
+            
+            WebElement lessonHeader = driver.findElement(By.xpath(xpathLessonTitle));
+            
+            // Cuộn tới Bài học
+            ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", lessonHeader);
+            String fullTitle = lessonHeader.getText().trim();
+            
+            // BƯỚC 3: Tách lấy chữ sau dấu ":"
+            String actualTitle = fullTitle;
+            if (fullTitle.contains(":")) {
+                actualTitle = fullTitle.split(":", 2)[1].trim(); 
+            }
+            System.out.println("      🔍 [Debug] Lấy từ Web: '" + actualTitle + "' | JSON mong đợi: '" + expectedTitle.trim() + "'");
+            
+            return actualTitle.equals(expectedTitle.trim());
+            
+        } catch (Exception e) {
+            System.out.println("      ❌ Lỗi kiểm tra Bài học: Không tìm thấy phần tử.");
+            return false;
+        }
+    }
+
+ // =========================================================
+    // LOCATORS CHO PHẦN DIỄN ĐÀN THẢO LUẬN
+    // =========================================================
+    // Sử dụng XPath tương đối để bền vững hơn thay vì XPath tuyệt đối
+    private final By tabDienDan = By.xpath("//*[contains(@class, 'v-tab') and (contains(., 'DIỄN ĐÀN') or contains(., 'Diễn đàn'))]");
+    private final By btnThemDienDan = By.xpath("//button[contains(., 'THÊM DIỄN ĐÀN MỚI') or contains(., 'Thêm diễn đàn mới')]");
+    
+    private final By inputForumName = By.xpath("//div[contains(@class, 'v-dialog')]//input[@type='text']");
+    private final By textareaDescription = By.xpath("//div[contains(@class, 'v-dialog')]//textarea");
+    private final By inputFileUpload = By.xpath("//input[@type='file']"); 
+    private final By btnSubmitForum = By.xpath("//div[contains(@class, 'v-dialog')]//button[contains(., 'Thêm') or contains(., 'THÊM')]");
+    private final By btnHuyDienDan = By.xpath("//div[contains(@class, 'v-dialog')]//button[contains(., 'HUỶ') or contains(., 'Hủy')]");
+
+    public QLKHCoursePage(WebDriver driver) {
+        this.driver = driver;
+        this.wait = new WebDriverWait(driver, 15);
+        PageFactory.initElements(driver, this);
+    }
+
+    // --- HÀM TIỆN ÍCH CHỜ ĐỢI (CHO MƯỢT MÀ) ---
+    private void sleep(long ms) {
+        try { Thread.sleep(ms); } catch (InterruptedException e) { e.printStackTrace(); }
+    }
+
+    // =========================================================
+    // HÀM XỬ LÝ DIỄN ĐÀN THẢO LUẬN
+    // =========================================================
+    public void switchToFileDienDanTab() {
+        System.out.println("   -> Đang chuyển sang tab DIỄN ĐÀN THẢO LUẬN...");
+        WebElement tab = wait.until(ExpectedConditions.elementToBeClickable(tabDienDan));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].click();", tab);
+        
+        // Nghỉ 1.5s để tab kịp tải nội dung
+        sleep(1500);
+
+        try {
+            wait.until(ExpectedConditions.visibilityOfElementLocated(btnThemDienDan));
+            System.out.println("   -> Tab đã load xong!");
+        } catch (Exception e) {
+            System.err.println("   ⚠️ Tab load hơi chậm...");
+        }
+    }
+
+    public void addForum(String name, String description, String imagePath) {
+        WebElement btnAdd = wait.until(ExpectedConditions.elementToBeClickable(btnThemDienDan));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].click();", btnAdd);
+        
+        // CHỜ POPUP XUẤT HIỆN (2.5s theo yêu cầu)
+        System.out.println("   -> Đang chờ Popup thêm mới (2.5s)...");
+        sleep(2500);
+
+        WebElement txtName = driver.findElement(inputForumName);
+        txtName.sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.BACK_SPACE);
+        txtName.sendKeys(name);
+        sleep(1000); // Nghỉ 1s giữa các thao tác nhập liệu
+
+        WebElement txtDesc = driver.findElement(textareaDescription);
+        txtDesc.sendKeys(Keys.chord(Keys.CONTROL, "a"), Keys.BACK_SPACE);
+        txtDesc.sendKeys(description);
+
+        if (imagePath != null && !imagePath.trim().isEmpty()) {
+            System.out.println("   -> Đang tải ảnh: " + imagePath);
+            driver.findElement(inputFileUpload).sendKeys(imagePath); 
+            sleep(2000); // Chờ 2s để ảnh preview hiện lên
+        }
+
+        WebElement btnSubmit = driver.findElement(btnSubmitForum);
+        ((JavascriptExecutor) driver).executeScript("arguments[0].click();", btnSubmit);
+
+        // Xử lý thông báo thành công
+        try {
+            By xpathOkSwal = By.xpath("//button[contains(@class, 'swal2-confirm')] | //button[text()='OK']");
+            WebElement btnOk = wait.until(ExpectedConditions.elementToBeClickable(xpathOkSwal));
+            sleep(1000);
+            ((JavascriptExecutor) driver).executeScript("arguments[0].click();", btnOk);
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(By.xpath("//div[contains(@class, 'swal2-container')]")));
+            sleep(1000);
+        } catch (Exception e) {
+            System.err.println("   ⚠️ Không thấy popup thành công.");
+        }
+    }
+
+    // =========================================================
+    // LOCATORS & HÀM ĐIỀU HƯỚNG TÌM KIẾM KHÓA HỌC
+    // =========================================================
+    public void searchCourse(String keyword) {
+        WebElement searchInput = wait.until(ExpectedConditions.elementToBeClickable(txtSearch));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].value = '';", searchInput);
+        searchInput.sendKeys(keyword);
+        searchInput.sendKeys(Keys.ENTER);
+        sleep(2000); // Chờ bảng load kết quả
+    }
+
+    public void openCourseDetail(String courseName) throws Exception {
+        String xpathLink = "//table//tbody//a[contains(., '" + courseName + "')]";
+        System.out.println("   -> Đang mở khóa học: " + courseName);
+        
+        WebElement element = wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(xpathLink)));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", element);
+        sleep(1000);
+
+        // Dùng Action click cho mượt
+        org.openqa.selenium.interactions.Actions actions = new org.openqa.selenium.interactions.Actions(driver);
+        actions.moveToElement(element).click().build().perform();
+        
+        // Đợi chuyển trang (2.5s)
+        sleep(2500);
+        wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath("//div[contains(@class, 'v-tab')]")));
+    }
+    
+    // =========================================================
+    // HÀM KIỂM TRA (EDIT & VERIFY)
+    // =========================================================
+    public void clickEditForum(int index) throws Exception {
+        System.out.println("   -> [HÀNH ĐỘNG] Đang mở popup sửa dòng số: " + index);
+        String xpathEdit = "(//button[.//i[contains(@class, 'mdi-pencil')]])[" + index + "]";
+        
+        WebElement btnEdit = wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(xpathEdit)));
+        ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", btnEdit);
+        sleep(1000);
+        
+        ((JavascriptExecutor) driver).executeScript("arguments[0].click();", btnEdit);
+        
+        // CHỜ POPUP EDIT XUẤT HIỆN (2.5s)
+        System.out.println("   -> Chờ Popup chỉnh sửa hiện ra (2.5s)...");
+        sleep(2500);
+    }
+    
+    public String getForumNameValue() {
+        return driver.findElement(inputForumName).getAttribute("value");
+    }
+
+    public String getForumDescriptionValue() {
+        return driver.findElement(textareaDescription).getAttribute("value");
+    }
+
+    public void clickCancelEdit() {
+        System.out.println("   -> Đang bấm nút HUỶ...");
+        try {
+            WebElement btnHuy = wait.until(ExpectedConditions.visibilityOfElementLocated(btnHuyDienDan));
+            ((JavascriptExecutor) driver).executeScript("arguments[0].click();", btnHuy);
+            
+            // CHỜ POPUP ĐÓNG HẲN (2s)
+            System.out.println("   -> Chờ Popup đóng (2s)...");
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(By.xpath("//div[contains(@class, 'v-dialog')]")));
+            sleep(2000);
+        } catch (Exception e) {
+            System.err.println("   ⚠️ Lỗi khi đóng popup.");
+        }
+    }
+}

@@ -1,0 +1,47 @@
+[
+  {
+    "studentId": "SV000001",
+    "fullName": "Đặng Quốc Toàn",
+    "emailPrefix": "dangquoctoan",
+    "phone": "0961111121",
+    "dob": "07071991",
+    "address": "Bình Chanh",
+    "sex": "Nam"
+  },
+  {
+    "studentId": "SV000002",
+    "fullName": "Nguyễn Thúy Hoa",
+    "emailPrefix": "nguyenthuyhoa",
+    "phone": "0972222225",
+    "dob": "18111979",
+    "address": "Quảng Nam",
+    "sex": "Nữ"
+  },
+  {
+    "studentId": "SV000003",
+    "fullName": "Nguyễn Hoàng Tam",
+    "emailPrefix": "nguyenhoangtam",
+    "phone": "0983333363",
+    "dob": "05022025",
+    "address": "Hà Nội",
+    "sex": "Nam"
+  },
+  {
+    "studentId": "SV000004",
+    "fullName": "Phạm Thị Duyên",
+    "emailPrefix": "phamthiduyen",
+    "phone": "0904444469",
+    "dob": "09091898",
+    "address": "Lâm Đồng",
+    "sex": "Nữ"
+  },
+  {
+    "studentId": "SV000005",
+    "fullName": "Lương Minh Khải",
+    "emailPrefix": "luongminhkhai",
+    "phone": "0915575559",
+    "dob": "01052007",
+    "address": "Đồng Nai",
+    "sex": "Nam"
+  }
+]

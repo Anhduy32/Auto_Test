@@ -1,0 +1,72 @@
+[
+  {
+    "chapterTitle": "Giới thiệu",
+    "chapterDesc": "Giới thiệu tổng quan khóa học",
+    "lessons": [
+      {
+        "title": "Tổng quan",
+        "desc": "Giới thiệu chung về nội dung và cấu trúc khóa học"
+      },
+      {
+        "title": "Mục tiêu",
+        "desc": "Trình bày các mục tiêu học tập cần đạt được"
+      }
+    ]
+  },
+  {
+    "chapterTitle": "Cơ bản",
+    "chapterDesc": "Các kiến thức nền tảng",
+    "lessons": [
+      {
+        "title": "Cài đặt",
+        "desc": "Hướng dẫn cài đặt môi trường và công cụ cần thiết"
+      },
+      {
+        "title": "Hình ảnh",
+        "desc": "Minh họa kiến thức cơ bản bằng ví dụ thực tế"
+      }
+    ]
+  },
+  {
+    "chapterTitle": "Nâng cao",
+    "chapterDesc": "Mở rộng và đào sâu kiến thức",
+    "lessons": [
+      {
+        "title": "Kỹ thuật nâng cao",
+        "desc": "Trình bày các kỹ thuật nâng cao trong quá trình học"
+      },
+      {
+        "title": "Best Practice",
+        "desc": "Chia sẻ các best practice khi áp dụng kiến thức"
+      }
+    ]
+  },
+  {
+    "chapterTitle": "Thực hành",
+    "chapterDesc": "Áp dụng kiến thức vào thực tế",
+    "lessons": [
+      {
+        "title": "Bài tập",
+        "desc": "Thực hành thông qua các bài tập mẫu"
+      },
+      {
+        "title": "Case Study",
+        "desc": "Phân tích và giải quyết các case study thực tế"
+      }
+    ]
+  },
+  {
+    "chapterTitle": "Tổng kết",
+    "chapterDesc": "Ôn tập và đánh giá khóa học",
+    "lessons": [
+      {
+        "title": "Ôn tập",
+        "desc": "Tổng hợp và ôn lại toàn bộ kiến thức đã học"
+      },
+      {
+        "title": "Đánh giá cuối khóa",
+        "desc": "Đánh giá mức độ hoàn thành và kết quả học tập"
+      }
+    ]
+  }
+]

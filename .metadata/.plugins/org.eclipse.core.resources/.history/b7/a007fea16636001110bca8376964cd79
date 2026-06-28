@@ -1,0 +1,127 @@
+package QLHVtests;
+
+import QLHVmodels.CourseData;
+import QLHVmodels.StudentData; 
+import org.testng.Assert;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
+import org.testng.annotations.Test;
+import QLHVpages.CoursePage;
+import QLHVutils.JsonUtils;
+import java.util.ArrayList;
+import java.util.List;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+
+public class Assign_Student_CourseTest extends BaseTest {
+
+    private static int studentIndex = 0;
+    
+    // 2 danh sách dùng cho Chính Thức và Dự Phòng
+    private List<String> savedStudentCodes = new ArrayList<>();
+    private List<StudentData> fallbackStudents = new ArrayList<>();
+
+    @BeforeClass
+    public void setUpData() {
+        // 1. ƯU TIÊN 1: Cố gắng đọc mã sinh viên từ bộ nhớ (file txt)
+        try {
+            savedStudentCodes = Files.readAllLines(Paths.get("saved_codes.txt")); 
+            System.out.println("📂 [SETUP] Đã tải thành công " + savedStudentCodes.size() + " mã sinh viên từ file txt.");
+        } catch (Exception e) {
+            System.err.println("⚠️ [CẢNH BÁO] Không đọc được file txt. Sẽ chuyển sang dùng Email dự phòng!");
+        }
+
+        // 2. DỰ PHÒNG: Lấy dữ liệu từ file data_students.json
+        try {
+            // Sử dụng hàm getStudentData giống y hệt như trong CreateTest của bạn
+            fallbackStudents = JsonUtils.getStudentData("D:\\KTTD\\Doanpart3\\data_students.json");
+            System.out.println(" [SETUP] Đã tải sẵn " + fallbackStudents.size() + " học viên từ data_students.json để dự phòng.");
+        } catch (Exception e) {
+            System.err.println(" [CẢNH BÁO] Lỗi đọc file data_students.json!");
+        }
+    }
+
+    @DataProvider(name = "courseDataFromJson")
+    public Object[][] getCourseData() {
+        return JsonUtils.getJsonData("course_data.json", CourseData.class);
+    }
+
+    @Test(dataProvider = "courseDataFromJson", description = "Tìm môn và thêm học viên (Ưu tiên mã txt -> Dự phòng Email json)")
+    public void testAssignStudentToCourse(CourseData data) throws Exception {
+        
+        String targetIdentifier = ""; // Biến này sẽ chứa Mã SV hoặc Email
+
+        // =========================================================
+        // LOGIC CHỌN DỮ LIỆU TỰ ĐỘNG (FALLBACK)
+        // =========================================================
+        if (savedStudentCodes != null && !savedStudentCodes.isEmpty()) {
+            
+            // ƯU TIÊN 1: Lấy mã sinh viên từ danh sách file txt
+            targetIdentifier = savedStudentCodes.get(studentIndex % savedStudentCodes.size());
+            System.out.println("🎯 [DỮ LIỆU] Dùng MÃ HỌC VIÊN từ bộ nhớ: " + targetIdentifier);
+            
+        } else if (fallbackStudents != null && !fallbackStudents.isEmpty()) {
+            
+            // DỰ PHÒNG: Lấy từ data_students.json
+            StudentData fallbackStudent = fallbackStudents.get(studentIndex % fallbackStudents.size());
+            
+            // Ghi chú: Do CreateTest tạo email có kèm randomCode (VD: dangquocbao_SV123@gmail.com)
+            // Tùy vào việc web của bạn hỗ trợ tìm kiếm theo chữ chứa bên trong (contains) hay chính xác,
+            // Bạn có thể chỉnh lại thành fallbackStudent.emailPrefix() nếu web cho tìm 1 phần của email.
+            targetIdentifier = fallbackStudent.getEmailPrefix() + "@gmail.com";
+            System.out.println("🎯 [DỮ LIỆU] Bộ nhớ trống, dùng EMAIL DỰ PHÒNG từ JSON: " + targetIdentifier);
+            
+        } else {
+            System.out.println("⏭️ BỎ QUA MÔN [" + data.getCourseName() + "] vì không có mã sinh viên lẫn dữ liệu JSON dự phòng.");
+            return;
+        }
+        
+        studentIndex++; // Tăng biến đếm cho môn học tiếp theo
+        // =========================================================
+
+        CoursePage coursePage = new CoursePage(driver);
+        
+        System.out.println("🔄 --- BẮT ĐẦU THÊM HỌC VIÊN [" + targetIdentifier + "] VÀO MÔN: " + data.getCourseName() + " ---");
+        
+        driver.get("https://elearning.plt.pro.vn/quan-tri-vien/trang-chu");
+        Thread.sleep(2000);
+
+        try {
+            coursePage.navigateToCoursePage();
+
+            System.out.println("🔍 Đang tìm kiếm môn học: " + data.getCourseName());
+            coursePage.searchCourse(data.getCourseName()); 
+            
+            String nameInTable = coursePage.getFirstCourseName();
+            Assert.assertTrue(nameInTable.toLowerCase().contains(data.getCourseName().toLowerCase()), 
+                " THẤT BẠI: Không tìm thấy môn học " + data.getCourseName());
+
+            System.out.println("🎓 Đang mở chi tiết môn học...");
+            coursePage.openCourseDetail(); 
+
+            // Truyền mã SV hoặc Email vào popup Thêm Học Viên
+            System.out.println("✍️ Đang nhập dữ liệu học viên: " + targetIdentifier);
+            coursePage.assignStudentToCourse(targetIdentifier);
+
+            try {
+                String addStudentMsg = coursePage.getSuccessMessage();
+                System.out.println("📢 Thông báo từ hệ thống: " + addStudentMsg);
+                coursePage.clickOkOnPopup();
+            } catch (Exception e) {
+                System.out.println("⚠ Không bắt được popup thông báo (có thể popup tự đóng).");
+            }
+            
+            System.out.println(" THÀNH CÔNG: Đã gán học viên [" + targetIdentifier + "] vào môn " + data.getCourseName());
+
+        } catch (AssertionError ae) {
+            System.err.println(" Lỗi kiểm chứng (Assertion): " + ae.getMessage());
+            throw ae; 
+        } catch (Exception e) {
+            System.err.println(" Cảnh báo lỗi kịch bản: " + e.getMessage());
+            Assert.fail("Test failed: " + e.getMessage());
+        } finally {
+            System.out.println("-------------------------------------------------\n");
+            Thread.sleep(2000); 
+        }
+    }
+}

@@ -1,0 +1,113 @@
+package QLKHTest;
+
+import QLKHmodels.QLKHForumData;
+import QLKHpages.QLKHCoursePage;
+
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import io.github.bonigarcia.wdm.WebDriverManager; // Dùng WebDriverManager để tự gọi Chrome
+
+import org.testng.Assert;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
+
+import com.google.gson.Gson; 
+import java.io.FileReader;
+import java.util.Arrays;
+import java.util.List;
+import java.util.ArrayList;
+
+// XÓA "extends BaseTest" - Class này giờ đây hoàn toàn độc lập!
+public class QLKHCreateForumTest { 
+
+    // Tự quản lý WebDriver
+    private WebDriver driver;
+    private List<QLKHForumData> listForums = new ArrayList<>();
+
+    @BeforeClass
+    public void setupAll() {
+        System.out.println("====== [BƯỚC 1] KHỞI TẠO DỮ LIỆU & TRÌNH DUYỆT ======");
+        
+        // 1. ĐỌC DỮ LIỆU JSON
+        String path = "D:\\KTTD\\Doanpart3\\data_forums.json";
+        try (FileReader reader = new FileReader(path)) {
+            Gson gson = new Gson();
+            QLKHForumData[] forumArray = gson.fromJson(reader, QLKHForumData[].class);
+            listForums = Arrays.asList(forumArray);
+            System.out.println("   -> Đã tải thành công " + listForums.size() + " diễn đàn vào bộ nhớ.");
+        } catch (Exception e) {
+            System.err.println("❌ Không thể đọc file JSON. Kiểm tra lại đường dẫn: " + path);
+            Assert.fail("Dừng test vì không có dữ liệu đầu vào."); 
+        }
+
+        // 2. KHỞI TẠO TRÌNH DUYỆT CHROME
+        WebDriverManager.chromedriver().setup();
+        ChromeOptions options = new ChromeOptions();
+        options.addArguments("--remote-allow-origins=*"); // Khắc phục lỗi websocket nếu có
+        driver = new ChromeDriver(options);
+        driver.manage().window().maximize();
+        System.out.println("   -> Trình duyệt Chrome đã sẵn sàng.");
+    }
+
+    @Test(description = "Thêm mới diễn đàn thảo luận từ JSON (Độc lập hoàn toàn)")
+    public void testAddForums() {
+        System.out.println("\n====== [BƯỚC 2] CHẠY TEST: THÊM DIỄN ĐÀN ======");
+        Assert.assertFalse(listForums.isEmpty(), "LỖI: File JSON rỗng hoặc chưa được đọc!");
+
+        QLKHCoursePage coursePage = new QLKHCoursePage(driver);
+
+        try {
+            // ====================================================================
+            // ⚠️ QUAN TRỌNG: VÌ KHÔNG CÒN BASE_TEST, BẠN PHẢI ĐĂNG NHẬP Ở ĐÂY
+            // Nếu bạn có AdminLoginPage, hãy gọi nó ra. Ví dụ:
+            // AdminLoginPage loginPage = new AdminLoginPage(driver);
+            // loginPage.login("admin_email", "password");
+            // ====================================================================
+
+            // 1. ĐIỀU HƯỚNG TỚI KHÓA HỌC
+            driver.get("https://elearning.plt.pro.vn/quan-tri-vien/trang-chu");
+            Thread.sleep(2000);
+            
+            coursePage.navigateToCoursePage(); 
+            System.out.println("🔍 Đang tìm môn học: Nhom02");
+            coursePage.searchCourse("Nhom02"); 
+            coursePage.openCourseDetail();     
+            
+            // 2. CHUYỂN TAB DIỄN ĐÀN
+            coursePage.switchToFileDienDanTab();
+
+            // 3. VÒNG LẶP THÊM DIỄN ĐÀN
+            for (int i = 0; i < listForums.size(); i++) {
+                QLKHForumData forum = listForums.get(i);
+                System.out.println("\n[" + (i + 1) + "/" + listForums.size() + "] Đang thêm diễn đàn: " + forum.getForumName());
+
+                // Gọi hàm điền form và upload ảnh
+                coursePage.addForum(
+                    forum.getForumName(), 
+                    forum.getDescription(), 
+                    forum.getImagePath()
+                );
+                
+                System.out.println("   ✅ Đã thêm xong!");
+                Thread.sleep(1500); 
+            }
+
+        } catch (Exception e) {
+            System.err.println("❌ Lỗi kịch bản: " + e.getMessage());
+            Assert.fail("Test failed: " + e.getMessage());
+        }
+
+        System.out.println("\n🎉 HOÀN TẤT THÊM DIỄN ĐÀN THẢO LUẬN!");
+    }
+
+    @AfterClass
+    public void tearDown() {
+        System.out.println("\n====== [BƯỚC 3] DỌN DẸP & ĐÓNG TRÌNH DUYỆT ======");
+        if (driver != null) {
+            driver.quit();
+            System.out.println("   -> Đã tắt Chrome an toàn.");
+        }
+    }
+}

@@ -1,0 +1,66 @@
+package QLHVtests;
+
+import QLHVmodels.CourseData;
+import org.testng.Assert;
+import org.testng.annotations.DataProvider;
+import org.testng.annotations.Test;
+import QLHVpages.CoursePage;
+import QLHVutils.JsonUtils;
+import java.io.File;
+
+public class Create_Find_CourseTest extends BaseTest { 
+
+    @DataProvider(name = "courseDataFromJson")
+    public Object[][] getCourseData() {
+        return JsonUtils.getJsonData("D:\\KTTD\\Doanpart3\\course_data.json", CourseData.class);
+    }
+
+    @Test(dataProvider = "courseDataFromJson", description = "Kiểm thử thêm Khóa Học, upload ảnh và kiểm tra chéo danh sách")
+    public void testCreateCourse(CourseData data) throws Exception {
+        CoursePage coursePage = new CoursePage(driver);
+        
+        // 0. KHỞI ĐẦU: Reset về Dashboard
+        System.out.println("🔄 --- BẮT ĐẦU TEST: " + data.getCourseName() + " ---");
+        driver.get("https://elearning.plt.pro.vn/quan-tri-vien/trang-chu");
+        Thread.sleep(2000);
+
+        try {
+            //THỰC THI: Vào trang thêm mới và điền form
+            coursePage.navigateToCoursePage();
+            coursePage.openCreateForm();
+
+            String absoluteImagePath = System.getProperty("user.dir") + File.separator + "pic" + File.separator + data.getImageFile();
+            
+            System.out.println("Đang điền form...");
+            coursePage.enterCourseInfo(data.getCourseName(), data.getCourseDescription(), absoluteImagePath);
+            
+            
+            String actualMsg = coursePage.getSuccessMessage();
+            System.out.println("Thông báo nhận được: " + actualMsg);
+            Assert.assertEquals(actualMsg, data.getExpectedMessage(), "❌ Lỗi: Popup không hiển thị nội dung mong đợi!");
+
+        } catch (Exception e) {
+            // Nếu có lỗi ở bước thêm (ví dụ kẹt element), log lỗi ra và chạy tiếp finally
+            System.err.println("⚠Cảnh báo: Gặp sự cố khi thêm mới: " + e.getMessage());
+        } finally {
+            // 3. HẬU KIỂM (DOUBLE CHECK): Luôn luôn chạy bước này
+            System.out.println("Bắt đầu Double Check: Tìm kiếm lại trong danh sách...");
+            
+            coursePage.clickOkOnPopup(); // Đảm bảo popup đã đóng
+            coursePage.navigateToCoursePage(); // Quay lại trang danh sách
+            
+            coursePage.searchCourse(data.getCourseName()); // Gõ tên vào ô tìm kiếm
+            
+            String nameInTable = coursePage.getFirstCourseName();
+            System.out.println("Kết quả tìm kiếm đầu tiên: " + nameInTable);
+
+            // Xác nhận cuối cùng: Tên khóa học phải xuất hiện trong bảng kết quả
+            Assert.assertTrue(nameInTable.toLowerCase().contains(data.getCourseName().toLowerCase()), 
+                "THẤT BẠI: Khóa học không tồn tại trong danh sách tìm kiếm!");
+            
+            System.out.println("THÀNH CÔNG: Dữ liệu đã được xác nhận thực tế trong bảng.");
+            System.out.println("-------------------------------------------------\n");
+            Thread.sleep(2000);
+        }
+    }
+}

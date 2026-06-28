@@ -1,0 +1,74 @@
+package QLKHTest; // Chữ T viết hoa theo cấu trúc của bạn
+
+import QLKHmodels.QLKHForumData; // Đã trỏ đúng tới class model
+import QLKHpages.QLKHCoursePage; // Đã trỏ đúng tới class page
+// Lưu ý: Import file BaseTest và JsonUtils của bạn vào đây (Sửa lại package tương ứng nếu cần)
+import QLHVtests.BaseTest; // Thay bằng package chứa BaseTest của bạn nếu khác
+import QLHVutils.JsonUtils; // Thay bằng package chứa JsonUtils của bạn nếu khác
+
+import org.testng.Assert;
+import org.testng.annotations.Test;
+import java.util.Arrays;
+import java.util.List;
+
+public class QLKHCreateForumTest extends BaseTest { 
+
+    @Test(description = "Thêm mới hàng loạt diễn đàn thảo luận từ JSON (Có Upload Ảnh)")
+    public void testAddForumsFromJSON() {
+        System.out.println("\n--- BẮT ĐẦU TEST: THÊM DIỄN ĐÀN THẢO LUẬN ---");
+
+        // Khởi tạo đúng tên class QLKHCoursePage
+        QLKHCoursePage coursePage = new QLKHCoursePage(driver);
+        
+        // 1. ĐỌC DỮ LIỆU TỪ JSON
+        String path = "D:\\KTTD\\Doanpart3\\data_forums.json";
+        List<QLKHForumData> listForums;
+        try {
+            // Lấy dữ liệu và ép kiểu về mảng QLKHForumData
+            QLKHForumData[] forumArray = (QLKHForumData[]) JsonUtils.getJsonData(path, QLKHForumData[].class)[0][0];
+            listForums = Arrays.asList(forumArray);
+        } catch (Exception e) {
+            System.err.println("Lỗi đọc file JSON: " + e.getMessage());
+            return;
+        }
+        
+        Assert.assertFalse(listForums.isEmpty(), "LỖI: File JSON diễn đàn đang trống!");
+        System.out.println(">>> Tổng số diễn đàn cần tạo: " + listForums.size());
+
+        try {
+            // 2. ĐIỀU HƯỚNG TỚI KHÓA HỌC
+            driver.get("https://elearning.plt.pro.vn/quan-tri-vien/trang-chu");
+            Thread.sleep(2000);
+            
+            coursePage.navigateToCoursePage(); // Đảm bảo hàm này có trong QLKHCoursePage
+            System.out.println("🔍 Đang tìm môn học: Nhom02");
+            coursePage.searchCourse("Nhom02"); // Nhớ có hàm này trong QLKHCoursePage
+            coursePage.openCourseDetail();     // Nhớ có hàm này trong QLKHCoursePage
+            
+            // 3. CHUYỂN TAB DIỄN ĐÀN
+            coursePage.switchToFileDienDanTab();
+
+            // 4. VÒNG LẶP THÊM DIỄN ĐÀN
+            for (int i = 0; i < listForums.size(); i++) {
+                QLKHForumData forum = listForums.get(i);
+                System.out.println("\n[" + (i + 1) + "/" + listForums.size() + "] Đang thêm diễn đàn: " + forum.getForumName());
+
+                // Gọi hàm điền form và upload ảnh
+                coursePage.addForum(
+                    forum.getForumName(), 
+                    forum.getDescription(), 
+                    forum.getImagePath()
+                );
+                
+                System.out.println("   ✅ Đã thêm xong!");
+                Thread.sleep(1500); 
+            }
+
+        } catch (Exception e) {
+            System.err.println("❌ Lỗi kịch bản: " + e.getMessage());
+            Assert.fail("Test failed: " + e.getMessage());
+        }
+
+        System.out.println("\n🎉 HOÀN TẤT THÊM DIỄN ĐÀN THẢO LUẬN!");
+    }
+}

@@ -1,0 +1,160 @@
+package QLKHTest;
+
+import org.json.simple.JSONArray;
+import org.json.simple.JSONObject;
+import org.json.simple.parser.JSONParser;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.testng.Assert;
+import org.testng.annotations.*;
+import QLKHmodels.*;
+import QLKHpages.*;
+
+import java.io.FileReader;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+public class QLKHTest {
+
+    private WebDriver driver;
+    private String baseUrl = "https://elearning.plt.pro.vn/dang-nhap?redirect=%2Fquan-tri-vien%2Ftrang-chu";
+    private String lessonJsonPath = "D:\\KTTD\\Doanpart3\\data_Lessons.json";
+    private QLKHCoursePage course;
+
+    @BeforeClass
+    public void setUp() {
+        System.setProperty("webdriver.http.factory", "jdk-http-client");
+        System.setProperty("webdriver.chrome.driver", "C:\\chromedriver.exe");
+        
+        driver = new ChromeDriver();
+        driver.manage().window().maximize();
+        driver.manage().timeouts().implicitlyWait(10, TimeUnit.SECONDS);
+
+        // 1. LOGIN
+        AdminLoginPage loginPage = new AdminLoginPage(driver);
+        loginPage.login(baseUrl, "test.pltsolutions@gmail.com", "plt@intern_051224");
+
+        // 2. KIỂM TRA ĐIỀU KIỆN TIÊN QUYẾT TRƯỚC KHI VÀO KHÓA HỌC
+        QLKHDashboardPage dashboard = new QLKHDashboardPage(driver);
+        
+        String tenNhomCanTim = "Nhom02"; // 👉 BẠN THAY TÊN NHÓM CỦA BẠN VÀO ĐÂY
+        boolean tonTaiNhom = dashboard.kiemTraTonTaiNhomKhoaHoc(tenNhomCanTim);
+        
+        // Chốt chặn: Nếu không có nhóm, đánh FAIL và tự động nhảy xuống @AfterClass để đóng trình duyệt
+        Assert.assertTrue(tonTaiNhom, "❌ FAIL NGHIÊM TRỌNG: Không tìm thấy nhóm khóa học [" + tenNhomCanTim + "] trên hệ thống. Dừng toàn bộ test!");
+        
+        // Nếu qua được cửa ải trên (nhóm có tồn tại), tiếp tục click vào khóa học
+        dashboard.goToCourseContent();
+
+        // Khởi tạo trang Course để dùng chung cho hàm Test bên dưới
+        course = new QLKHCoursePage(driver);
+    }
+
+    @Test
+    public void testThemVaKiemTraNoiDungKhoaHoc() {
+        System.out.println("\n--- 🚀 BẮT ĐẦU TEST: THÊM & KIỂM TRA KHÓA HỌC ---");
+        
+        // Load Dữ liệu từ JSON
+        List<QLKHChapterData> chapters = loadData(lessonJsonPath);
+        Assert.assertFalse(chapters.isEmpty(), "❌ FAIL: Không đọc được dữ liệu từ file JSON hoặc file rỗng!");
+
+        int passCount = 0;
+        int failCount = 0;
+
+        // 3. THÊM CHƯƠNG VÀ BÀI TẬP & KIỂM CHỨNG
+        for (int i = 0; i < chapters.size(); i++) {
+            QLKHChapterData ch = chapters.get(i);
+            System.out.println("\n📦 Đang xử lý Chương: " + ch.title);
+            
+            // --- THÊM CHƯƠNG ---
+            course.clickAddChapter();
+            course.fillChapterInfo(ch.title, ch.desc);
+            
+            // --- KIỂM CHỨNG CHƯƠNG ---
+            boolean isChapterValid = course.kiemTraDuLieuChuong(i, ch.title, ch.desc);
+            if (isChapterValid) {
+                System.out.println("   ✅ PASS: Dữ liệu Chương hiển thị đúng.");
+                passCount++;
+            } else {
+                System.err.println("   ❌ FAIL: Dữ liệu Chương bị sai lệch! (Mong đợi: " + ch.title + ")");
+                failCount++;
+            }
+            
+            // --- THÊM BÀI HỌC VÀO CHƯƠNG ---
+            for (int j = 0; j < ch.lessons.size(); j++) {
+                QLKHLessonData lesson = ch.lessons.get(j);
+                System.out.println("   📄 Đang thêm Bài học: " + lesson.title);
+                
+                course.addLesson(lesson.title, lesson.desc);
+                
+                // --- KIỂM CHỨNG BÀI HỌC ---
+                boolean isLessonValid = course.kiemTraDuLieuBaiHoc(i, j, lesson.title, lesson.desc);
+                if (isLessonValid) {
+                    System.out.println("      ✅ PASS: Dữ liệu Bài học khớp với JSON.");
+                    passCount++;
+                } else {
+                    System.err.println("      ❌ FAIL: Dữ liệu Bài học không khớp! (Mong đợi: " + lesson.title + ")");
+                    failCount++;
+                }
+            }
+        }
+        
+        // Lưu lại kết quả
+        course.save();
+        
+        // TỔNG KẾT REPORT CONSOLE
+        System.out.println("\n📊 TỔNG KẾT TEST CASE:");
+        System.out.println("✔️ Số lượng PASS: " + passCount);
+        System.out.println("✖️ Số lượng FAIL: " + failCount);
+        
+        // Đánh giá Fail TestNG nếu có bất kỳ lỗi nào xảy ra
+        Assert.assertEquals(failCount, 0, "⚠️ CÓ TEST CASE FAIL. Vui lòng kiểm tra lại hệ thống/lỗi sinh ra!");
+        System.out.println("🎉 TẤT CẢ TEST CASE ĐỀU PASS. Cập nhật thành công!");
+    }
+
+    @AfterClass
+    public void tearDown() {
+        System.out.println("\n🚪 Đóng trình duyệt...");
+        if (driver != null) {
+            try {
+                driver.quit();
+            } catch (Exception e) {
+                // Đã chặn lỗi Java Version khi đóng trình duyệt
+                System.out.println("ℹ️ Đã đóng trình duyệt an toàn.");
+            }
+        }
+    }
+
+    // =========================================================
+    // Hàm đọc JSON (Giữ nguyên)
+    // =========================================================
+    public static List<QLKHChapterData> loadData(String jsonPath) {
+        List<QLKHChapterData> list = new ArrayList<>();
+        JSONParser parser = new JSONParser();
+        try (FileReader reader = new FileReader(jsonPath)) {
+            JSONArray arr = (JSONArray) parser.parse(reader);
+            for (Object o : arr) {
+                JSONObject obj = (JSONObject) o;
+                QLKHChapterData ch = new QLKHChapterData();
+                ch.title = (String) obj.get("chapterTitle");
+                ch.desc = (String) obj.get("chapterDesc");
+                ch.lessons = new ArrayList<>();
+                JSONArray lessonsArr = (JSONArray) obj.get("lessons");
+                if (lessonsArr != null) {
+                    for (Object l : lessonsArr) {
+                        JSONObject lObj = (JSONObject) l;
+                        QLKHLessonData ld = new QLKHLessonData();
+                        ld.title = (String) lObj.get("title");
+                        ld.desc = (String) lObj.get("desc");
+                        ch.lessons.add(ld);
+                    }
+                }
+                list.add(ch);
+            }
+        } catch (Exception e) {
+            System.out.println("Lỗi đọc JSON Lesson: " + e.getMessage());
+        }
+        return list;
+    }
+}

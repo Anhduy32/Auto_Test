@@ -1,0 +1,68 @@
+package QLHVpages;
+
+import org.openqa.selenium.*;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+
+public class StudentPage extends BasePage {
+    // Locators giữ nguyên theo code của bạn
+    private final By menuStudent = By.xpath("//div[contains(text(),'Quản lý học viên')]");
+    private final By btnOpenCreate = By.xpath("//header//button[1]");
+    private final By btnSave = By.xpath("//div[contains(@class,'v-card__actions')]//button[contains(.,'Lưu') or contains(.,'Thêm')]");
+    private final By btnConfirmSwal = By.xpath("//button[contains(@class,'swal2-confirm')]");
+    private final By txtSearch = By.xpath("//div[contains(@class,'v-toolbar__content')]//input");
+    private final By swalContainer = By.xpath("//div[contains(@class, 'swal2-container')]");
+
+    public StudentPage(WebDriver driver) { super(driver); }
+
+    public void goToStudentMenu() { click(menuStudent); }
+
+    public void openCreateForm() { 
+        click(btnOpenCreate); 
+        try { Thread.sleep(1000); } catch (InterruptedException e) {} 
+    }
+
+    public void fillStudentForm(String name, String code, String email, String phone, String dob, String addr, String sex) {
+        sendKeys(By.xpath("//input[@name='full_name']"), name);
+        sendKeys(By.xpath("//input[@name='student_code']"), code);
+        sendKeys(By.xpath("//input[@name='email']"), email);
+        sendKeys(By.xpath("//input[@name='phone']"), phone);
+        sendKeys(By.xpath("//input[@type='date']"), dob);
+        sendKeys(By.xpath("//input[@name='address']"), addr);
+        
+        // Chọn giới tính linh hoạt dựa vào chữ trong JSON (Nam/Nữ/Khác)
+        String genderXpath = "//label[contains(text(),'" + sex + "')]";
+        click(By.xpath(genderXpath));
+        
+        click(btnSave);
+        click(btnConfirmSwal);
+        
+        // Đợi popup thành công biến mất để nhả "lớp kính mờ"
+        try {
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(swalContainer));
+            Thread.sleep(500);
+        } catch (Exception e) {}
+    }
+
+    public void searchStudent(String keyword) {
+        WebElement searchInput = wait.until(ExpectedConditions.elementToBeClickable(txtSearch));
+        js.executeScript("arguments[0].click();", searchInput);
+        // Xóa sạch ô search
+        js.executeScript("arguments[0].value = '';", searchInput); 
+        searchInput.sendKeys(keyword);
+        try { Thread.sleep(1500); } catch (InterruptedException e) {}
+    }
+
+    public boolean isStudentDisplayed(String code) {
+        try {
+            By rowSelector = By.xpath("//tbody/tr[1]//td[contains(text(),'" + code + "')]");
+            return driver.findElements(rowSelector).size() > 0;
+        } catch (Exception e) { return false; }
+    }
+
+    public String getFirstRowData() {
+        try {
+            WebElement firstRow = wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//tbody/tr[1]")));
+            return firstRow.getText();
+        } catch (Exception e) { return ""; }
+    }
+}

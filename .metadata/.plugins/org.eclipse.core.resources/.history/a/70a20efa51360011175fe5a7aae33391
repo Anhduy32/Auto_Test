@@ -1,0 +1,86 @@
+package QLHVtests;
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.WebElement;
+import org.testng.Assert;
+import org.testng.annotations.Test;
+import QLHVmodels.StudentData;
+import QLHVpages.StudentPage;
+import QLHVutils.JsonUtils;
+import java.util.List;
+
+public class DeleteTest extends BaseTest {
+
+    @Test(description = "Xóa chậm toàn bộ học viên từ JSON để quan sát")
+    public void testDeleteAllCreatedStudents() {
+        System.out.println("\n--- BẮT ĐẦU CHẾ ĐỘ QUAN SÁT: XÓA HỌC VIÊN ---");
+
+        // 1. KHỞI TẠO PAGE & ĐIỀU HƯỚNG
+        StudentPage studentPage = new StudentPage(driver);
+        studentPage.goToStudentMenu();
+
+        // 2. Lấy danh sách từ JSON (Đảm bảo đường dẫn đúng của bạn)
+        String path = "D:\\KTTD\\Doanpart3\\data_students.json";
+        List<StudentData> listSV = JsonUtils.getStudentData(path);
+
+        Assert.assertFalse(listSV.isEmpty(), "Lỗi: Danh sách mã SV từ JSON trống!");
+
+        System.out.println(">>> Tổng số SV cần dọn dẹp: " + listSV.size());
+
+        // 3. Vòng lặp xóa sạch danh sách
+        for (int i = 0; i < listSV.size(); i++) {
+            StudentData sv = listSV.get(i);
+            String currentCode = sv.getStudentId();
+            
+            System.out.println("\nĐang xử lý người " + (i + 1) + "/" + listSV.size() + ": " + currentCode);
+
+            try {
+                // Bước A: Tìm kiếm mã sinh viên
+                studentPage.searchStudent(currentCode);
+                
+                // Bước B: Quan sát (Dừng 2 giây để thấy kết quả tìm kiếm)
+                Thread.sleep(2000);
+
+                if (studentPage.isStudentDisplayed(currentCode)) {
+                    // Bước C: "Làm màu" - Khoanh đỏ dòng sắp xóa để giảng viên chú ý
+                    WebElement row = driver.findElement(By.xpath("//tbody/tr[1]"));
+                    ((JavascriptExecutor) driver).executeScript("arguments[0].style.border='3px solid red'", row);
+                    System.out.println("   => Đã tìm thấy và khoanh đỏ dòng cần xóa.");
+                    
+                    // CHỜ TIẾP 3 GIÂY để người xem kịp định hình
+                    Thread.sleep(3000);
+
+                    // Bước D: Thực hiện hành động xóa
+                    System.out.println("   => Tiến hành nhấn nút xóa...");
+                    studentPage.deleteStudent(currentCode);
+                    
+                    // Bước E: Kiểm tra lại xem còn tồn tại không
+                    studentPage.searchStudent(currentCode);
+                    boolean isPresent = studentPage.isStudentDisplayed(currentCode);
+                    
+                    if (!isPresent) {
+                        System.out.println("   ✅ Xóa thành công mã: " + currentCode);
+                    } else {
+                        System.err.println("   ❌ Lỗi: Mã " + currentCode + " vẫn còn lù lù trên bảng!");
+                        Assert.fail("Chưa xóa được học viên!");
+                    }
+                } else {
+                    System.out.println("   ⏩ SKIP: Không tìm thấy mã " + currentCode + " trên hệ thống. Bỏ qua.");
+                }
+
+                // NGHỈ THÊM 2 GIÂY trước khi sang người tiếp theo cho đỡ rối mắt
+                Thread.sleep(2000);
+
+            } catch (Exception e) {
+                System.err.println("❌ Lỗi khi xóa mã " + currentCode + ": " + e.getMessage());
+                // Reset trạng thái nếu gặp lỗi để không hỏng cả vòng lặp
+                driver.navigate().refresh();
+                try { Thread.sleep(3000); } catch (InterruptedException ie) {}
+                studentPage.goToStudentMenu();
+            }
+        }
+
+        System.out.println("\n🎉 HOÀN TẤT: Toàn bộ danh sách đã được dọn dẹp sạch sẽ.");
+    }
+}

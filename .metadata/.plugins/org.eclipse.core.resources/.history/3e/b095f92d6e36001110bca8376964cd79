@@ -1,0 +1,88 @@
+package QLKHTest;
+
+import QLKHmodels.QLKHForumData;
+import QLKHpages.QLKHCoursePage;
+
+import org.testng.Assert;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
+
+import com.google.gson.Gson; // Import thư viện Gson để tự đọc JSON
+import java.io.FileReader;
+import java.util.Arrays;
+import java.util.List;
+import java.util.ArrayList;
+
+// Lưu ý: Class này kế thừa BaseTest (Mặc định hiểu là BaseTest nằm cùng package QLKHTest)
+// Nếu file quản lý WebDriver của bạn tên khác (vd: DriverBasePage), hãy đổi chữ BaseTest thành tên đó.
+public class QLKHCreateForumTest extends BaseTest { 
+
+    // Biến toàn cục lưu danh sách diễn đàn
+    private List<QLKHForumData> listForums = new ArrayList<>();
+
+    @BeforeClass
+    public void setupData() {
+        System.out.println("📂 [SETUP] Đang đọc dữ liệu từ file JSON trực tiếp bằng Gson...");
+        String path = "D:\\KTTD\\Doanpart3\\data_forums.json";
+        
+        try (FileReader reader = new FileReader(path)) {
+            Gson gson = new Gson();
+            // Đọc trực tiếp file JSON và ép kiểu thành mảng QLKHForumData[]
+            QLKHForumData[] forumArray = gson.fromJson(reader, QLKHForumData[].class);
+            
+            // Chuyển mảng thành List
+            listForums = Arrays.asList(forumArray);
+            
+            System.out.println("   -> Đã tải thành công " + listForums.size() + " diễn đàn vào bộ nhớ.");
+            
+        } catch (Exception e) {
+            System.err.println("❌ LỖI NGHIÊM TRỌNG: Không thể đọc file JSON. Vui lòng kiểm tra lại đường dẫn: " + path);
+            Assert.fail("Dừng test vì không có dữ liệu đầu vào."); 
+        }
+    }
+
+    @Test(description = "Thêm mới diễn đàn thảo luận từ JSON (Hoàn toàn độc lập, không dùng JsonUtils)")
+    public void testAddForums() {
+        System.out.println("\n--- BẮT ĐẦU TEST: THÊM DIỄN ĐÀN THẢO LUẬN ---");
+
+        Assert.assertFalse(listForums.isEmpty(), "LỖI: File JSON rỗng hoặc chưa được đọc!");
+
+        QLKHCoursePage coursePage = new QLKHCoursePage(driver);
+
+        try {
+            // 1. ĐIỀU HƯỚNG TỚI KHÓA HỌC
+            driver.get("https://elearning.plt.pro.vn/quan-tri-vien/trang-chu");
+            Thread.sleep(2000);
+            
+            coursePage.navigateToCoursePage(); 
+            System.out.println("🔍 Đang tìm môn học: Nhom02");
+            coursePage.searchCourse("Nhom02"); 
+            coursePage.openCourseDetail();     
+            
+            // 2. CHUYỂN TAB DIỄN ĐÀN
+            coursePage.switchToFileDienDanTab();
+
+            // 3. VÒNG LẶP THÊM DIỄN ĐÀN
+            for (int i = 0; i < listForums.size(); i++) {
+                QLKHForumData forum = listForums.get(i);
+                System.out.println("\n[" + (i + 1) + "/" + listForums.size() + "] Đang thêm diễn đàn: " + forum.getForumName());
+
+                // Gọi hàm điền form và upload ảnh (nếu có ảnh)
+                coursePage.addForum(
+                    forum.getForumName(), 
+                    forum.getDescription(), 
+                    forum.getImagePath()
+                );
+                
+                System.out.println("   ✅ Đã thêm xong!");
+                Thread.sleep(1500); 
+            }
+
+        } catch (Exception e) {
+            System.err.println("❌ Lỗi kịch bản: " + e.getMessage());
+            Assert.fail("Test failed: " + e.getMessage());
+        }
+
+        System.out.println("\n🎉 HOÀN TẤT THÊM DIỄN ĐÀN THẢO LUẬN!");
+    }
+}

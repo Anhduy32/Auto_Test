@@ -1,0 +1,35 @@
+1773582727477	Delete element
+1773587534360	Delete element
+1773587562713	Rename type 'LoginPage'
+1773587640175	Rename type 'BaseTest'
+1773587649712	Rename type 'DashboardPage'
+1773587662715	Rename type 'CoursePage'
+1773587673461	Rename type 'LessonData'
+1773587681156	Rename type 'ChapterData'
+1773587745582	Delete element
+1773587829313	Delete element
+1773587914227	Rename source folder 'src'
+1773589552148	Delete element
+1773589563542	Delete element
+1773589639225	Delete element
+1773589756844	Delete element
+1773590230428	Rename package 'models'
+1773590244158	Rename package 'pages'
+1773590256188	Rename package 'Test'
+1773590278614	Rename package 'models'
+1773590287210	Rename package 'pages'
+1773590298293	Rename package 'tests'
+1773590310929	Rename package 'utils'
+1773590330876	Rename package 'Pages'
+1773590343530	Rename package 'Test'
+1773721208256	Rename type 'BaseTest'
+1773721229185	Rename type 'BasePage'
+1773721244662	Rename type 'BaseTest'
+1773721312059	Rename type 'MainTest'
+1773747208775	Rename compilation unit 'AddCoursePage.java'
+1773747264871	Rename type 'BasePage'
+1773778650383	Rename package 'QLBTAdminLogin'
+1773779058409	Rename compilation unit 'QLBTmodels.java'
+1773780360872	Rename type 'QLBTCreatBaiTap'
+1773780635286	Rename package 'JSONUtils'
+1773796384518	Move compilation unit

@@ -1,0 +1,159 @@
+package QLHVpages;
+
+import org.openqa.selenium.*;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+
+public class StudentPage extends BasePage {
+    // 1. Locators (GIỮ NGUYÊN 100% XPATH CỦA BẠN)
+    private final By menuStudent = By.xpath("//div[contains(text(),'Quản lý học viên')]");
+    private final By btnOpenCreate = By.xpath("//header//button[1]");
+    private final By btnSave = By.xpath("//div[contains(@class,'v-card__actions')]//button[contains(.,'Lưu') or contains(.,'Thêm')]");
+    private final By btnConfirmSwal = By.xpath("//button[contains(@class,'swal2-confirm')]");
+    private final By txtSearch = By.xpath("//div[contains(@class,'v-toolbar__content')]//input");
+    private final By btnEditFirstRow = By.xpath("//tbody/tr[1]//button[1]");
+    private final By btnDeleteFirstRow = By.xpath("//tbody/tr[1]//button[2]");
+    
+    // Đã thêm Locator để "bắt" cái popup mờ mờ
+    private final By swalContainer = By.xpath("//div[contains(@class, 'swal2-container')]");
+
+    public StudentPage(WebDriver driver) { super(driver); }
+
+    // 2. Các hàm chức năng cơ bản
+    public void goToStudentMenu() { click(menuStudent); }
+
+    public void openCreateForm() { 
+        click(btnOpenCreate); 
+        try { Thread.sleep(1000); } catch (InterruptedException e) {} 
+    }
+
+    public void fillStudentForm(String name, String code, String email, String phone, String dob, String addr) {
+        sendKeys(By.xpath("//input[@name='full_name']"), name);
+        sendKeys(By.xpath("//input[@name='student_code']"), code);
+        sendKeys(By.xpath("//input[@name='email']"), email);
+        sendKeys(By.xpath("//input[@name='phone']"), phone);
+        sendKeys(By.xpath("//input[@type='date']"), dob);
+        sendKeys(By.xpath("//input[@name='address']"), addr);
+        click(By.xpath("//label[contains(text(),'Nam')]"));
+        click(btnSave);
+        click(btnConfirmSwal);
+        
+        // CẬP NHẬT: Buộc robot phải đứng chờ cho đến khi cái Popup "Thành công" BIẾN MẤT HOÀN TOÀN
+        try {
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(swalContainer));
+            Thread.sleep(500); // Thêm nửa giây cho web kịp nhả hiệu ứng
+        } catch (Exception e) {
+            System.out.println("Warning: Popup không biến mất kịp thời gian.");
+        }
+    }
+
+    public void searchStudent(String keyword) {
+        // Đảm bảo màn hình đang sạch sẽ, không có popup nào đè lên
+        try {
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(swalContainer));
+        } catch (Exception e) {}
+
+        // Đổi sang chờ elementToBeClickable để chắc chắn ô gõ chữ đã sẵn sàng
+        WebElement searchInput = wait.until(ExpectedConditions.elementToBeClickable(txtSearch));
+        
+        // Dùng JavaScript để click và Xóa sạch ô nhập (Chống mọi loại lỗi che khuất)
+        js.executeScript("arguments[0].click();", searchInput);
+        js.executeScript("arguments[0].value = '';", searchInput); 
+        
+        searchInput.sendKeys(keyword);
+        
+        try { 
+            Thread.sleep(1500); 
+        } catch (InterruptedException e) {}
+    }
+
+    public boolean isStudentDisplayed(String code) {
+        try {
+            By rowSelector = By.xpath("//tbody/tr[1]//td[contains(text(),'" + code + "')]");
+            return driver.findElements(rowSelector).size() > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // ------------------------------------------
+
+    public void updateStudentAddress(String keyword, String newAddress) {
+        searchStudent(keyword);
+        
+        click(btnEditFirstRow);
+        
+        WebElement addrInput = wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//input[@name='address']")));
+        
+        js.executeScript("arguments[0].click();", addrInput);
+        addrInput.sendKeys(Keys.chord(Keys.CONTROL, "a"));
+        addrInput.sendKeys(Keys.BACK_SPACE);
+        addrInput.sendKeys(newAddress);
+        
+        By btnSubmit = By.xpath("//*[@id='app']//form//button[2]"); 
+        
+        try {
+            WebElement saveBtn = wait.until(ExpectedConditions.presenceOfElementLocated(btnSubmit));
+            js.executeScript("arguments[0].click();", saveBtn);
+        } catch (Exception e) {
+            WebElement backupBtn = driver.findElement(By.xpath("//button[contains(.,'SỬA')]"));
+            js.executeScript("arguments[0].click();", backupBtn);
+        }
+
+        try {
+            By xpathPopupOk = By.xpath("/html/body/div[2]/div/div[6]/button[1]");
+            WebElement btnOk = wait.until(ExpectedConditions.elementToBeClickable(xpathPopupOk));
+            js.executeScript("arguments[0].click();", btnOk);
+            
+            // Ép robot chờ popup update biến mất
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(swalContainer));
+            Thread.sleep(500); 
+        } catch (Exception e) {
+            System.out.println("Không tìm thấy popup xác nhận hoặc popup tự đóng.");
+        }
+    }
+
+    public void deleteStudent(String keyword) {
+        searchStudent(keyword);
+        click(btnDeleteFirstRow);
+        
+        try {
+            By xpathConfirmDelete = By.xpath("//*[@id='app']/div[3]/div/div/div[3]/button[2]");
+            WebElement btnConfirm = wait.until(ExpectedConditions.presenceOfElementLocated(xpathConfirmDelete));
+            js.executeScript("arguments[0].click();", btnConfirm);
+        } catch (Exception e) {
+            WebElement backupBtn = driver.findElement(By.xpath("//button[contains(.,'Xóa')]"));
+            js.executeScript("arguments[0].click();", backupBtn);
+        }
+        
+        try {
+            By xpathPopupOk = By.xpath("/html/body/div[2]/div/div[6]/button[1]");
+            WebElement btnOk = wait.until(ExpectedConditions.elementToBeClickable(xpathPopupOk));
+            js.executeScript("arguments[0].click();", btnOk);
+            
+            // Ép robot chờ popup delete biến mất
+            wait.until(ExpectedConditions.invisibilityOfElementLocated(swalContainer));
+            Thread.sleep(500); 
+        } catch (Exception e) {
+            System.out.println("Không thấy popup SweetAlert hoặc đã tự đóng.");
+        }
+    }
+        
+    public String getFirstRowData() {
+        try {
+            WebElement firstRow = wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//tbody/tr[1]")));
+            return firstRow.getText();
+        } catch (Exception e) {
+            return ""; 
+        }
+    }
+        
+    public String getFirstRowColumnData(int columnIndex) {
+        try {
+            By cellSelector = By.xpath("//tbody/tr[1]/td[" + columnIndex + "]");
+            WebElement cell = wait.until(ExpectedConditions.presenceOfElementLocated(cellSelector));
+            return cell.getText().trim();
+        } catch (Exception e) {
+            return ""; 
+        }
+    }
+}

@@ -1,0 +1,124 @@
+package QLKHTest;
+
+import QLKHmodels.QLKHForumData;
+import QLKHpages.AdminLoginPage;
+import QLKHpages.QLKHCoursePage;
+
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import io.github.bonigarcia.wdm.WebDriverManager;
+
+import org.testng.Assert;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
+
+import com.google.gson.Gson; 
+import java.io.FileReader;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
+
+public class QLKHCreateForumTest { 
+
+    // Tự quản lý WebDriver
+    private WebDriver driver;
+    private List<QLKHForumData> listForums = new ArrayList<>();
+
+    @BeforeClass
+    public void setupAll() {
+        System.out.println("====== [BƯỚC 1] KHỞI TẠO DỮ LIỆU & TRÌNH DUYỆT ======");
+        
+        // 1. ĐỌC DỮ LIỆU JSON
+        String path = "D:\\KTTD\\Doanpart3\\data_forums.json";
+        try (FileReader reader = new FileReader(path)) {
+            Gson gson = new Gson();
+            QLKHForumData[] forumArray = gson.fromJson(reader, QLKHForumData[].class);
+            listForums = Arrays.asList(forumArray);
+            System.out.println("   -> Đã tải thành công " + listForums.size() + " diễn đàn vào bộ nhớ.");
+        } catch (Exception e) {
+            System.err.println("❌ Không thể đọc file JSON. Kiểm tra lại đường dẫn: " + path);
+            Assert.fail("Dừng test vì không có dữ liệu đầu vào."); 
+        }
+
+        // 2. KHỞI TẠO TRÌNH DUYỆT CHROME (Chỉ khởi tạo 1 lần duy nhất ở đây)
+        WebDriverManager.chromedriver().setup();
+        ChromeOptions options = new ChromeOptions();
+        options.addArguments("--remote-allow-origins=*"); 
+        driver = new ChromeDriver(options);
+        driver.manage().window().maximize();
+        // Chuyển ImplicitlyWait lên đây cho chuẩn
+        driver.manage().timeouts().implicitlyWait(10, TimeUnit.SECONDS);
+        System.out.println("   -> Trình duyệt Chrome đã sẵn sàng.");
+    }
+
+    @Test(description = "Thêm mới diễn đàn thảo luận từ JSON (Độc lập hoàn toàn)")
+    public void testAddForums() {
+        System.out.println("\n====== [BƯỚC 2] CHẠY TEST: THÊM DIỄN ĐÀN ======");
+        Assert.assertFalse(listForums.isEmpty(), "LỖI: File JSON rỗng hoặc chưa được đọc!");
+
+        try {
+            // =================================================================
+            // 1. ĐĂNG NHẬP (Đã sửa lỗi biến ảo baseUrl)
+            // =================================================================
+            // Mở trang đăng nhập trước
+            driver.get("https://elearning.plt.pro.vn/dang-nhap"); 
+            
+            AdminLoginPage loginPage = new AdminLoginPage(driver);
+            // Nếu hàm login của bạn nhận 3 tham số (url, email, pass), thì truyền chuỗi URL trực tiếp vào:
+            loginPage.login("https://elearning.plt.pro.vn", "test.pltsolutions@gmail.com", "plt@intern_051224");
+            
+            System.out.println("   -> Đang đăng nhập...");
+            Thread.sleep(2000); // Chờ chuyển hướng sau khi đăng nhập thành công
+            
+            // =================================================================
+            // 2. VÀO KHÓA HỌC (Khởi tạo CoursePage SAU KHI đã đăng nhập)
+            // =================================================================
+            QLKHCoursePage coursePage = new QLKHCoursePage(driver);
+            
+            driver.get("https://elearning.plt.pro.vn/quan-tri-vien/trang-chu");
+            Thread.sleep(2000);
+            
+            coursePage.navigateToCoursePage(); 
+            System.out.println("🔍 Đang tìm môn học: Nhom02");
+            coursePage.searchCourse("Nhom02"); 
+            coursePage.openCourseDetail();     
+            
+            // 3. CHUYỂN TAB DIỄN ĐÀN
+            coursePage.switchToFileDienDanTab();
+
+            // 4. VÒNG LẶP THÊM DIỄN ĐÀN TỪ JSON
+            for (int i = 0; i < listForums.size(); i++) {
+                QLKHForumData forum = listForums.get(i);
+                System.out.println("\n[" + (i + 1) + "/" + listForums.size() + "] Đang thêm diễn đàn: " + forum.getForumName());
+
+                // Gọi hàm điền form và upload ảnh
+                coursePage.addForum(
+                    forum.getForumName(), 
+                    forum.getDescription(), 
+                    forum.getImagePath()
+                );
+                
+                System.out.println("   ✅ Đã thêm xong!");
+                Thread.sleep(1500); 
+            }
+
+        } catch (Exception e) {
+            System.err.println("❌ Lỗi kịch bản: " + e.getMessage());
+            Assert.fail("Test failed: " + e.getMessage());
+        }
+
+        System.out.println("\n🎉 HOÀN TẤT THÊM DIỄN ĐÀN THẢO LUẬN!");
+    }
+
+    @AfterClass
+    public void tearDown() {
+        System.out.println("\n====== [BƯỚC 3] DỌN DẸP & ĐÓNG TRÌNH DUYỆT ======");
+        if (driver != null) {
+            driver.quit();
+            System.out.println("   -> Đã tắt Chrome an toàn.");
+        }
+    }
+}
